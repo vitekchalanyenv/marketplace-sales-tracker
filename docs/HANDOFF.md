@@ -3,6 +3,10 @@
 **Relace:** 2026-11-23 (ověřený pondělní e-mail, M6 přehled, doplněná historie Fab/CGTrader, M7 write-up,
 průzkum wishlistů, M5c ruční zdroje a měsíční shrnutí)
 
+> **2026-12-01 – další krok: M8 MCP server.** Návrh specifikace `docs/spec/M8-mcp-server.md` (jen čtení, stdio,
+> oficiální SDK `mcp` v2, bez dat o kupujících). Vítek ji projde a schválí v nové relaci Claude Code; pak
+> spec → testy → kód podle „Pořadí prací“ ve specifikaci. Motivace: ukázka MCP pro přihlášky.
+
 ## Kde jsme
 
 - **M1–M6 hotové, M5c hotové** (podrobně `docs/PROGRESS.md`). Zdroje:
