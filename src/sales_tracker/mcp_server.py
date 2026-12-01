@@ -8,16 +8,13 @@ stdio: stdout belongs to the protocol. Nothing here may print; the SDK logs to s
 """
 
 import io
-import json
 import logging
 import sqlite3
 import sys
 import tempfile
 import time
 from contextlib import redirect_stdout
-from dataclasses import dataclass
-from datetime import UTC, date, datetime
-from decimal import Decimal
+from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -26,7 +23,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 from pydantic import BaseModel, Field
 
-from sales_tracker import catalog, daily, fx, overview, weekly
+from sales_tracker import catalog, daily, overview, readonly, weekly
 
 log = logging.getLogger("sales_tracker.mcp")
 
@@ -41,7 +38,7 @@ def configure_logging(stream=None) -> logging.Handler:
     log.propagate = False
     return handler
 
-MARKETPLACES = ("gumroad", "fab", "cgtrader", "cosmos")
+MARKETPLACES = readonly.MARKETPLACES
 PeriodName = Literal["this_month", "last_month", "this_year", "last_12_months", "all", "custom"]
 # The same period and marketplace parameters in every tool that takes them: one definition, so their
 # descriptions (what the agent reads to fill them in) cannot drift apart.
@@ -60,96 +57,43 @@ INSTRUCTIONS = (
 )
 
 
-@dataclass(frozen=True)
-class Config:
-    db_path: Path
-    state_path: Path
-    catalog_path: Path
-    demo: bool = False
-    fab_dir: Path | None = None  # hand-uploaded reports, for "data until …" (spec M5c)
-    cgtrader_dir: Path | None = None
-
-
-class CachedRates:
-    """ČNB rates from the fx_rates cache only (filled by the daily run and the dashboard). Never goes to
-    the network and never writes: a missing rate stays missing and the CZK sum says it is incomplete."""
-
-    error = None
-
-    def __init__(self, conn: sqlite3.Connection):
-        self.conn = conn
-
-    def rate(self, day: date, currency: str) -> Decimal | None:
-        if currency == fx.HOME:
-            return Decimal(1)
-        try:
-            row = self.conn.execute(
-                "SELECT czk_per_unit FROM fx_rates WHERE day = ? AND currency = ?", (day.isoformat(), currency)
-            ).fetchone()
-        except sqlite3.OperationalError:  # no cache table yet
-            return None
-        return None if row is None else Decimal(row[0])
+# Shared with the REST API (readonly.py); the names stay here for the tests and for readers of M8.
+Config = readonly.DataConfig
+CachedRates = readonly.CachedRates
 
 
 def connect_read_only(path: Path) -> sqlite3.Connection:
-    if not Path(path).exists():
-        raise ToolError(f"database not found: {path}")
-    return sqlite3.connect(f"file:{Path(path).resolve().as_posix()}?mode=ro", uri=True)
+    try:
+        return readonly.connect(path)
+    except readonly.DatabaseMissing as exc:
+        raise ToolError(str(exc)) from None
 
-
-# --- data --------------------------------------------------------------------------------------
 
 def _now(config: Config) -> datetime:
-    if config.demo:
-        from sales_tracker import demo
-
-        return demo.NOW
-    return datetime.now(UTC)
+    return readonly.now(config)
 
 
 def _load(config: Config) -> tuple[list[overview.Row], date]:
-    now = _now(config)
-    today = daily.local_time(now).date()
-    conn = connect_read_only(config.db_path)
     try:
-        if config.demo:
-            from sales_tracker import demo
-
-            rates = demo.DemoRates()
-        else:
-            rates = CachedRates(conn)
-        rows = overview.load(conn, daily.CzkConverter(rates))
-    finally:
-        conn.close()
-    return rows, today
+        return readonly.load(config)
+    except readonly.DatabaseMissing as exc:
+        raise ToolError(str(exc)) from None
 
 
 def resolve_period(
     name: str, today: date, date_from: date | None = None, date_to: date | None = None
 ) -> overview.Period:
-    this_month, last_month, this_year, last_12, everything = overview.filter_periods(today)
-    named = {
-        "this_month": this_month, "last_month": last_month, "this_year": this_year,
-        "last_12_months": last_12, "all": everything,
-    }
-    if name != "custom":
-        if date_from or date_to:
-            raise ToolError("date_from/date_to are only used with period='custom'")
-        return named[name]
-    if date_from is None or date_to is None:
-        raise ToolError("period='custom' needs both date_from and date_to (YYYY-MM-DD)")
-    if date_from > date_to:
-        raise ToolError(f"date_from {date_from} is after date_to {date_to}")
-    return overview.Period(f"{date_from}–{date_to}", date_from, date_to)
+    try:
+        return readonly.resolve_period(name, today, date_from, date_to)
+    except readonly.InvalidInput as exc:
+        raise ToolError(str(exc)) from None
 
 
 def check_marketplaces(marketplaces: list[str] | None) -> list[str] | None:
-    if marketplaces is None:
-        return None
-    unknown = [m for m in marketplaces if m not in MARKETPLACES]
-    if unknown:
-        raise ToolError(f"unknown marketplace {unknown[0]!r}, expected one of: {', '.join(MARKETPLACES)}")
-    return list(dict.fromkeys(marketplaces))
+    try:
+        return readonly.check_marketplaces(marketplaces)
+    except readonly.InvalidInput as exc:
+        raise ToolError(str(exc)) from None
 
 
 # --- output (structured, with a schema the agent sees) --------------------------------------------
@@ -388,31 +332,16 @@ def build(config: Config) -> MCPServer:
         """Per marketplace: newest sale, last update and whether it is stale (same rules as the morning
         e-mail). Fab and CGTrader reports are uploaded by hand, so their data may end earlier."""
         done = timed("source_status")
-        now = _now(config)
-        today = daily.local_time(now).date()
         try:
-            state = json.loads(config.state_path.read_text(encoding="utf-8"))
-        except (FileNotFoundError, ValueError):
-            state = {}
-        conn = connect_read_only(config.db_path)
-        try:
-            statuses = overview.sources(conn, state, now)
-            notes = {}
-            if config.fab_dir is not None and config.cgtrader_dir is not None:
-                from sales_tracker import manual
-
-                notes = {m.key: m for m in manual.statuses(conn, today, config.fab_dir, config.cgtrader_dir)}
-        finally:
-            conn.close()
+            statuses, today = readonly.sources(config)
+        except readonly.DatabaseMissing as exc:
+            raise ToolError(str(exc)) from None
         result = SourceStatusOut(
             today=today,
             sources=[
                 SourceOut(
-                    marketplace=s.marketplace, automatic=s.automatic,
-                    last_sale=daily.local_time(s.last_sale).date() if s.last_sale else None,
-                    last_update=s.last_update,
-                    stale=s.stale or (s.marketplace in notes and notes[s.marketplace].warning),
-                    note=notes[s.marketplace].text if s.marketplace in notes else None,
+                    marketplace=s.marketplace, automatic=s.automatic, last_sale=s.last_sale,
+                    last_update=s.last_update, stale=s.stale, note=s.note,
                 )
                 for s in statuses
             ],

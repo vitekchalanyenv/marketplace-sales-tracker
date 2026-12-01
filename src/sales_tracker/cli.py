@@ -411,6 +411,42 @@ def run_sync_cosmos(match: bool = True) -> int:
         return sync_cosmos(DB_PATH, browser.load_page, match=match)
 
 
+def run_api(args) -> int:
+    from sales_tracker import api, readonly
+
+    root = Path(__file__).resolve().parents[2]
+    if args.write_openapi:
+        (root / "docs/api/openapi-v1.json").write_text(api.openapi_text(), encoding="utf-8")
+        print("Uloženo docs/api/openapi-v1.json")
+        return 0
+    load_dotenv(root / ".env")
+    port = args.port or int(os.environ.get("API_PORT") or api.DEFAULT_PORT)
+    if args.demo:
+        import tempfile
+
+        from sales_tracker import demo
+
+        with tempfile.TemporaryDirectory(prefix="sales-tracker-api-demo-") as folder:
+            work = Path(folder)
+            demo.run(work=work)
+            data = readonly.DataConfig(work / "sales.db", work / "state.json", work / "katalog.yaml", demo=True)
+            print()
+            print("DEMO API – vymyšlená data, token: demo")
+            api.run(api.ApiConfig(data, "demo"), port)
+        return 0
+    token = os.environ.get("API_TOKEN", "")
+    if len(token) < 16:
+        print("Chybí API_TOKEN v .env (aspoň 16 znaků). API bez přihlášení nespouštím.")
+        print('Vygeneruj ho třeba: uv run python -c "import secrets; print(secrets.token_urlsafe(32))"')
+        return 1
+    data = readonly.DataConfig(
+        root / DB_PATH, root / STATE_PATH, root / CATALOG_PATH,
+        fab_dir=root / FAB_DIR, cgtrader_dir=root / CGTRADER_DIR,
+    )
+    api.run(api.ApiConfig(data, token), port)
+    return 0
+
+
 def exclude_sale(db_path: Path, marketplace: str, external_id: str, reason: str | None) -> int:
     conn = db.connect(db_path)
     try:
@@ -531,6 +567,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     board.add_argument("--port", type=int, help="port (výchozí 8501)")
     mcp_cmd = commands.add_parser("mcp", help="MCP server jen pro čtení (stdio), spouští ho Claude Code/Desktop")
     mcp_cmd.add_argument("--demo", action="store_true", help="nad vymyšlenými daty z data/sample/")
+    api_cmd = commands.add_parser("api", help="REST API v1 na 127.0.0.1 (token API_TOKEN z .env), /docs")
+    api_cmd.add_argument("--demo", action="store_true", help="nad vymyšlenými daty, token 'demo'")
+    api_cmd.add_argument("--port", type=int, help="port (výchozí API_PORT z .env, jinak 8600)")
+    api_cmd.add_argument("--write-openapi", action="store_true", help="uloží specifikaci do docs/api/openapi-v1.json")
     run = commands.add_parser("run", help="denní agent: stáhne vše a pošle ranní souhrn e-mailem")
     run.add_argument("job", choices=["daily"])
     run.add_argument("--dry-run", action="store_true", help="souhrn jen vypsat, e-mail neposílat")
@@ -583,6 +623,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             fab_dir=root / FAB_DIR, cgtrader_dir=root / CGTRADER_DIR,
         ))
         return 0
+
+    if args.command == "api":
+        return run_api(args)
 
     if args.command == "exclude":
         reason = None if args.undo else args.reason.strip()

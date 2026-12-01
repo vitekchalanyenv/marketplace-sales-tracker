@@ -1,0 +1,2113 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Marketplace sales tracker API",
+    "summary": "Sales of 3D assets from Gumroad, Fab, CGTrader and Cosmos: the dashboard's numbers over HTTP.",
+    "description": "Local, read-mostly API. Conventions: version in the path; times in ISO 8601 with an offset (`sold_at` in UTC) plus `local_date` in Europe/Prague; money as `{amount_minor, currency}`, never a float; errors as `application/problem+json` (RFC 9457); an `ETag` on every GET (`If-None-Match` → 304); the only write, excluding a sale, needs `If-Match`. Details and the reasons: [docs/api/README.md](https://github.com/vitekchalanyenv/marketplace-sales-tracker/blob/main/docs/api/README.md).",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/v1/summary": {
+      "get": {
+        "tags": [
+          "numbers"
+        ],
+        "summary": "Get Summary",
+        "description": "Units and net income for a period, in total and per marketplace (the dashboard's top numbers).",
+        "operationId": "get_summary_v1_summary_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "this_month",
+                    "last_month",
+                    "this_year",
+                    "last_12_months",
+                    "all",
+                    "custom"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Named period; default this_month, or custom with from/to.",
+              "title": "Period"
+            },
+            "description": "Named period; default this_month, or custom with from/to."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day, Europe/Prague (YYYY-MM-DD).",
+              "title": "From"
+            },
+            "description": "First day, Europe/Prague (YYYY-MM-DD)."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day, Europe/Prague (YYYY-MM-DD).",
+              "title": "To"
+            },
+            "description": "Last day, Europe/Prague (YYYY-MM-DD)."
+          },
+          {
+            "name": "marketplace",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "gumroad",
+                      "fab",
+                      "cgtrader",
+                      "cosmos"
+                    ],
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only these marketplaces (repeatable).",
+              "title": "Marketplace"
+            },
+            "description": "Only these marketplaces (repeatable)."
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An ETag you have: 304 if unchanged.",
+              "title": "If-None-Match"
+            },
+            "description": "An ETag you have: 304 if unchanged."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of this representation; send it back in If-None-Match or If-Match.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error (no details are exposed).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified (If-None-Match matched the ETag)."
+          },
+          "400": {
+            "description": "Parameters that do not fit together.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/totals": {
+      "get": {
+        "tags": [
+          "numbers"
+        ],
+        "summary": "Get Totals",
+        "description": "**Deprecated**: the first name of `/v1/summary`; same data. Removed after the date in `Sunset`.",
+        "operationId": "get_totals_v1_totals_get",
+        "deprecated": true,
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "this_month",
+                    "last_month",
+                    "this_year",
+                    "last_12_months",
+                    "all",
+                    "custom"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Named period; default this_month, or custom with from/to.",
+              "title": "Period"
+            },
+            "description": "Named period; default this_month, or custom with from/to."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day, Europe/Prague (YYYY-MM-DD).",
+              "title": "From"
+            },
+            "description": "First day, Europe/Prague (YYYY-MM-DD)."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day, Europe/Prague (YYYY-MM-DD).",
+              "title": "To"
+            },
+            "description": "Last day, Europe/Prague (YYYY-MM-DD)."
+          },
+          {
+            "name": "marketplace",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "gumroad",
+                      "fab",
+                      "cgtrader",
+                      "cosmos"
+                    ],
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only these marketplaces (repeatable).",
+              "title": "Marketplace"
+            },
+            "description": "Only these marketplaces (repeatable)."
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An ETag you have: 304 if unchanged.",
+              "title": "If-None-Match"
+            },
+            "description": "An ETag you have: 304 if unchanged."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of this representation; send it back in If-None-Match or If-Match.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Deprecation": {
+                "description": "RFC 9745: when the operation was deprecated (@unix-time).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Sunset": {
+                "description": "RFC 8594: when it stops working (HTTP-date).",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Link": {
+                "description": "rel=deprecation (the policy) and rel=successor-version (/v1/summary).",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error (no details are exposed).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified (If-None-Match matched the ETag)."
+          },
+          "400": {
+            "description": "Parameters that do not fit together.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/products": {
+      "get": {
+        "tags": [
+          "numbers"
+        ],
+        "summary": "Get Products",
+        "description": "Each catalog product across marketplaces: units on each one and net income.",
+        "operationId": "get_products_v1_products_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "this_month",
+                    "last_month",
+                    "this_year",
+                    "last_12_months",
+                    "all",
+                    "custom"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Named period; default this_month, or custom with from/to.",
+              "title": "Period"
+            },
+            "description": "Named period; default this_month, or custom with from/to."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day, Europe/Prague (YYYY-MM-DD).",
+              "title": "From"
+            },
+            "description": "First day, Europe/Prague (YYYY-MM-DD)."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day, Europe/Prague (YYYY-MM-DD).",
+              "title": "To"
+            },
+            "description": "Last day, Europe/Prague (YYYY-MM-DD)."
+          },
+          {
+            "name": "marketplace",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "gumroad",
+                      "fab",
+                      "cgtrader",
+                      "cosmos"
+                    ],
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only these marketplaces (repeatable).",
+              "title": "Marketplace"
+            },
+            "description": "Only these marketplaces (repeatable)."
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An ETag you have: 304 if unchanged.",
+              "title": "If-None-Match"
+            },
+            "description": "An ETag you have: 304 if unchanged."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductList"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of this representation; send it back in If-None-Match or If-Match.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error (no details are exposed).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified (If-None-Match matched the ETag)."
+          },
+          "400": {
+            "description": "Parameters that do not fit together.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/months": {
+      "get": {
+        "tags": [
+          "numbers"
+        ],
+        "summary": "Get Months",
+        "description": "Net income in CZK per month and marketplace (the dashboard's chart).",
+        "operationId": "get_months_v1_months_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "months",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 36,
+              "minimum": 1,
+              "description": "Months back, this one included.",
+              "default": 12,
+              "title": "Months"
+            },
+            "description": "Months back, this one included."
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An ETag you have: 304 if unchanged.",
+              "title": "If-None-Match"
+            },
+            "description": "An ETag you have: 304 if unchanged."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthList"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of this representation; send it back in If-None-Match or If-Match.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error (no details are exposed).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified (If-None-Match matched the ETag)."
+          },
+          "400": {
+            "description": "Parameters that do not fit together.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sources": {
+      "get": {
+        "tags": [
+          "status"
+        ],
+        "summary": "Get Sources",
+        "description": "Per marketplace: newest sale, last update, and whether it needs attention.",
+        "operationId": "get_sources_v1_sources_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An ETag you have: 304 if unchanged.",
+              "title": "If-None-Match"
+            },
+            "description": "An ETag you have: 304 if unchanged."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceList"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of this representation; send it back in If-None-Match or If-Match.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error (no details are exposed).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified (If-None-Match matched the ETag)."
+          },
+          "400": {
+            "description": "Parameters that do not fit together.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sales": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "summary": "List Sales",
+        "description": "Sales that count in the totals (no excluded ones), newest first by default.",
+        "operationId": "list_sales_v1_sales_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day, Europe/Prague (YYYY-MM-DD).",
+              "title": "From"
+            },
+            "description": "First day, Europe/Prague (YYYY-MM-DD)."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day, Europe/Prague (YYYY-MM-DD).",
+              "title": "To"
+            },
+            "description": "Last day, Europe/Prague (YYYY-MM-DD)."
+          },
+          {
+            "name": "marketplace",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "gumroad",
+                      "fab",
+                      "cgtrader",
+                      "cosmos"
+                    ],
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only these marketplaces (repeatable).",
+              "title": "Marketplace"
+            },
+            "description": "Only these marketplaces (repeatable)."
+          },
+          {
+            "name": "product",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Product name contains (any case).",
+              "title": "Product"
+            },
+            "description": "Product name contains (any case)."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "-sold_at",
+                "sold_at"
+              ],
+              "type": "string",
+              "description": "Newest or oldest first.",
+              "default": "-sold_at",
+              "title": "Sort"
+            },
+            "description": "Newest or oldest first."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An ETag you have: 304 if unchanged.",
+              "title": "If-None-Match"
+            },
+            "description": "An ETag you have: 304 if unchanged."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalePage"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of this representation; send it back in If-None-Match or If-Match.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error (no details are exposed).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified (If-None-Match matched the ETag)."
+          },
+          "400": {
+            "description": "Parameters that do not fit together.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sales/{marketplace}/{external_id}": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "summary": "Get Sale",
+        "description": "One sale by its natural key, also when it is excluded or refunded. Its ETag is what If-Match needs.",
+        "operationId": "get_sale_v1_sales__marketplace___external_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "marketplace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gumroad",
+                "fab",
+                "cgtrader",
+                "cosmos"
+              ],
+              "type": "string",
+              "description": "gumroad, fab, cgtrader or cosmos.",
+              "title": "Marketplace"
+            },
+            "description": "gumroad, fab, cgtrader or cosmos."
+          },
+          {
+            "name": "external_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300,
+              "description": "The marketplace's ID, URL-encoded.",
+              "title": "External Id"
+            },
+            "description": "The marketplace's ID, URL-encoded."
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An ETag you have: 304 if unchanged.",
+              "title": "If-None-Match"
+            },
+            "description": "An ETag you have: 304 if unchanged."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sale"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of this representation; send it back in If-None-Match or If-Match.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error (no details are exposed).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified (If-None-Match matched the ETag)."
+          },
+          "400": {
+            "description": "Parameters that do not fit together.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such sale.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sales/{marketplace}/{external_id}/exclusion": {
+      "put": {
+        "tags": [
+          "sales"
+        ],
+        "summary": "Put Exclusion",
+        "description": "Leave a sale out of all totals. Idempotent; needs If-Match with the sale's ETag.",
+        "operationId": "put_exclusion_v1_sales__marketplace___external_id__exclusion_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "marketplace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gumroad",
+                "fab",
+                "cgtrader",
+                "cosmos"
+              ],
+              "type": "string",
+              "description": "gumroad, fab, cgtrader or cosmos.",
+              "title": "Marketplace"
+            },
+            "description": "gumroad, fab, cgtrader or cosmos."
+          },
+          {
+            "name": "external_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300,
+              "description": "The marketplace's ID, URL-encoded.",
+              "title": "External Id"
+            },
+            "description": "The marketplace's ID, URL-encoded."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The sale's ETag from GET (or *).",
+              "title": "If-Match"
+            },
+            "description": "The sale's ETag from GET (or *)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExclusionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sale"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of this representation; send it back in If-None-Match or If-Match.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error (no details are exposed).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such sale.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "If-Match does not match the sale's current ETag (someone changed it).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "If-Match is required.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "sales"
+        ],
+        "summary": "Delete Exclusion",
+        "description": "Count the sale again. Idempotent (204 every time); If-Match is checked when sent. The new\nETag of the sale is in the response's ETag header.",
+        "operationId": "delete_exclusion_v1_sales__marketplace___external_id__exclusion_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "marketplace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gumroad",
+                "fab",
+                "cgtrader",
+                "cosmos"
+              ],
+              "type": "string",
+              "description": "gumroad, fab, cgtrader or cosmos.",
+              "title": "Marketplace"
+            },
+            "description": "gumroad, fab, cgtrader or cosmos."
+          },
+          {
+            "name": "external_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300,
+              "description": "The marketplace's ID, URL-encoded.",
+              "title": "External Id"
+            },
+            "description": "The marketplace's ID, URL-encoded."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The sale's ETag from GET (or *).",
+              "title": "If-Match"
+            },
+            "description": "The sale's ETag from GET (or *)."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of this representation; send it back in If-None-Match or If-Match.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error (no details are exposed).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid parameter.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such sale.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "If-Match does not match the sale's current ETag (someone changed it).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ExclusionIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Reason",
+            "examples": [
+              "test purchase"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "ExclusionIn"
+      },
+      "FieldError": {
+        "properties": {
+          "location": {
+            "type": "string",
+            "title": "Location",
+            "description": "Where the problem is, e.g. 'query.limit'."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "location",
+          "message"
+        ],
+        "title": "FieldError"
+      },
+      "MarketplaceTotals": {
+        "properties": {
+          "units": {
+            "type": "integer",
+            "title": "Units",
+            "description": "Units sold minus refunded units."
+          },
+          "net": {
+            "items": {
+              "$ref": "#/components/schemas/Money"
+            },
+            "type": "array",
+            "title": "Net",
+            "description": "Net income (after marketplace fees) per currency; never added up."
+          },
+          "czk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sum in CZK at the ČNB rate of each sale's day; null if a rate is missing."
+          },
+          "czk_complete": {
+            "type": "boolean",
+            "title": "Czk Complete"
+          },
+          "marketplace": {
+            "type": "string",
+            "enum": [
+              "gumroad",
+              "fab",
+              "cgtrader",
+              "cosmos"
+            ],
+            "title": "Marketplace"
+          }
+        },
+        "type": "object",
+        "required": [
+          "units",
+          "net",
+          "czk",
+          "czk_complete",
+          "marketplace"
+        ],
+        "title": "MarketplaceTotals"
+      },
+      "Money": {
+        "properties": {
+          "amount_minor": {
+            "type": "integer",
+            "title": "Amount Minor",
+            "description": "Integer amount in the smallest unit (cents, haléře). Never a float."
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "ISO 4217 code.",
+            "examples": [
+              "USD"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount_minor",
+          "currency"
+        ],
+        "title": "Money"
+      },
+      "Month": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month",
+            "description": "YYYY-MM in Europe/Prague.",
+            "examples": [
+              "2026-01"
+            ]
+          },
+          "marketplace": {
+            "type": "string",
+            "enum": [
+              "gumroad",
+              "fab",
+              "cgtrader",
+              "cosmos"
+            ],
+            "title": "Marketplace"
+          },
+          "czk": {
+            "$ref": "#/components/schemas/Money",
+            "description": "CZK of the sales that have a rate."
+          },
+          "czk_complete": {
+            "type": "boolean",
+            "title": "Czk Complete"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "marketplace",
+          "czk",
+          "czk_complete"
+        ],
+        "title": "Month"
+      },
+      "MonthList": {
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Month"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Oldest month first; months without sales are there with 0."
+          }
+        },
+        "type": "object",
+        "required": [
+          "today",
+          "items"
+        ],
+        "title": "MonthList"
+      },
+      "PeriodOut": {
+        "properties": {
+          "first_day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Day",
+            "description": "Inclusive, Europe/Prague; null = from the first sale."
+          },
+          "last_day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Day",
+            "description": "Inclusive, Europe/Prague; null = until today."
+          }
+        },
+        "type": "object",
+        "required": [
+          "first_day",
+          "last_day"
+        ],
+        "title": "PeriodOut"
+      },
+      "Problem": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "description": "A URI for the problem type; 'about:blank' = see title.",
+            "default": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "type": "integer",
+            "title": "Status"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FieldError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors",
+            "description": "Validation problems, one per field."
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "status"
+        ],
+        "title": "Problem",
+        "description": "RFC 9457 problem details."
+      },
+      "Product": {
+        "properties": {
+          "product": {
+            "type": "string",
+            "title": "Product",
+            "description": "Catalog name; unmatched listings start with 'nespárováno:'."
+          },
+          "product_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Key",
+            "description": "Catalog key; null for an unmatched listing."
+          },
+          "units_by_marketplace": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Units By Marketplace"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/Totals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "product",
+          "product_key",
+          "units_by_marketplace",
+          "totals"
+        ],
+        "title": "Product"
+      },
+      "ProductList": {
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/PeriodOut"
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Product"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Matched products first, then by CZK income."
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "today",
+          "items"
+        ],
+        "title": "ProductList"
+      },
+      "Sale": {
+        "properties": {
+          "marketplace": {
+            "type": "string",
+            "enum": [
+              "gumroad",
+              "fab",
+              "cgtrader",
+              "cosmos"
+            ],
+            "title": "Marketplace"
+          },
+          "external_id": {
+            "type": "string",
+            "title": "External Id",
+            "description": "The marketplace's ID; with marketplace, the key of the sale."
+          },
+          "product": {
+            "type": "string",
+            "title": "Product",
+            "description": "Catalog name, or the listing title when unmatched."
+          },
+          "product_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Key"
+          },
+          "sold_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sold At",
+            "description": "UTC with offset. Null for Fab and CGTrader, whose reports give only the day."
+          },
+          "local_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Local Date",
+            "description": "The day of the sale in Europe/Prague."
+          },
+          "units": {
+            "type": "integer",
+            "title": "Units",
+            "description": "Negative for a refund row."
+          },
+          "net": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "czk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the ČNB rate is not in the cache."
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "'sold', 'refunded' or 'partially_refunded'."
+          },
+          "excluded": {
+            "type": "boolean",
+            "title": "Excluded",
+            "description": "Left out of all totals (e.g. a test purchase)."
+          },
+          "exclusion_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exclusion Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "marketplace",
+          "external_id",
+          "product",
+          "product_key",
+          "sold_at",
+          "local_date",
+          "units",
+          "net",
+          "czk",
+          "status",
+          "excluded",
+          "exclusion_reason"
+        ],
+        "title": "Sale"
+      },
+      "SalePage": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Sales matching the filters."
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Sale"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "limit",
+          "offset",
+          "items"
+        ],
+        "title": "SalePage"
+      },
+      "Source": {
+        "properties": {
+          "marketplace": {
+            "type": "string",
+            "enum": [
+              "gumroad",
+              "fab",
+              "cgtrader",
+              "cosmos"
+            ],
+            "title": "Marketplace"
+          },
+          "automatic": {
+            "type": "boolean",
+            "title": "Automatic",
+            "description": "Downloaded by the daily agent; otherwise uploaded by hand."
+          },
+          "last_sale": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sale",
+            "description": "Newest counted sale, Europe/Prague."
+          },
+          "last_update": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Update",
+            "description": "Last successful download, or last new record (manual)."
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "description": "Needs attention, by the same rules as the morning e-mail."
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "The morning e-mail's line for hand-uploaded reports (Czech)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "marketplace",
+          "automatic",
+          "last_sale",
+          "last_update",
+          "stale",
+          "note"
+        ],
+        "title": "Source"
+      },
+      "SourceList": {
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "today",
+          "items"
+        ],
+        "title": "SourceList"
+      },
+      "Summary": {
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/PeriodOut"
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today",
+            "description": "Today in Europe/Prague (fixed in the demo)."
+          },
+          "total": {
+            "$ref": "#/components/schemas/Totals"
+          },
+          "by_marketplace": {
+            "items": {
+              "$ref": "#/components/schemas/MarketplaceTotals"
+            },
+            "type": "array",
+            "title": "By Marketplace",
+            "description": "Highest CZK income first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "today",
+          "total",
+          "by_marketplace"
+        ],
+        "title": "Summary"
+      },
+      "Totals": {
+        "properties": {
+          "units": {
+            "type": "integer",
+            "title": "Units",
+            "description": "Units sold minus refunded units."
+          },
+          "net": {
+            "items": {
+              "$ref": "#/components/schemas/Money"
+            },
+            "type": "array",
+            "title": "Net",
+            "description": "Net income (after marketplace fees) per currency; never added up."
+          },
+          "czk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sum in CZK at the ČNB rate of each sale's day; null if a rate is missing."
+          },
+          "czk_complete": {
+            "type": "boolean",
+            "title": "Czk Complete"
+          }
+        },
+        "type": "object",
+        "required": [
+          "units",
+          "net",
+          "czk",
+          "czk_complete"
+        ],
+        "title": "Totals"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "description": "The API_TOKEN from .env (`demo` in the demo).",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

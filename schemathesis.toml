@@ -1,0 +1,7 @@
+# Schemathesis (tests/test_api_schemathesis.py). Requests that match the OpenAPI schema may still be refused
+# for rules OpenAPI 3.1 cannot express, all documented in docs/api/README.md:
+#   400 - parameters that do not fit together (from/to with a named period, from after to)
+#   412 - If-Match does not match the sale's current ETag (someone changed it)
+#   428 - If-Match missing on PUT (optional in the schema so that the server can answer 428, not 422)
+[checks.positive_data_acceptance]
+expected-statuses = ["2xx", "3xx", "400", "401", "403", "404", "409", "412", "428", "429", "5xx"]
