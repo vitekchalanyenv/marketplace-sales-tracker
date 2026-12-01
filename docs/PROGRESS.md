@@ -59,6 +59,9 @@
 
 ## Čeká na Vítka
 
+- Schválit specifikaci M8 (MCP server, `docs/spec/M8-mcp-server.md`): jen čtení, jen stdio, oficiální SDK `mcp` v2,
+  Kč jen z cache, volitelný prompt `weekly_review`.
+
 - Přečíst README (psané jeho hlasem) a write-up a potvrdit, že sedí.
 - Úklid souborů se skutečnými daty mimo repo (viz HANDOFF).
 
