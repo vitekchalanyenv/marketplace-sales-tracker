@@ -52,6 +52,11 @@ module, they do not compute anything of their own. Designed as an interface for 
 - **typed output** — money as integer cents with currency plus formatted text, so the agent never has to convert;
   bad input (an unknown marketplace, `limit=500`) gets a one-line error the agent can act on.
 
+<img src="docs/img/mcp-demo.png" alt="Claude Code answering a question through the demo MCP server" width="700">
+
+*Claude Code asking the demo server (made-up data) which product sells on the most platforms: one
+`product_breakdown` call, and every number in the answer is the tool's, including the unmatched listing it flags.*
+
 A `weekly_review` prompt shows the third MCP primitive: it tells the agent which tools to call for last week.
 Setup in [`docs/USAGE.md`](docs/USAGE.md#mcp-server-ask-claude-about-the-sales); `mcp --demo` runs it on made-up data.
 
