@@ -529,6 +529,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     demo_cmd.add_argument("--dashboard", action="store_true", help="a pak na nich spustit přehled")
     board = commands.add_parser("dashboard", help="přehled prodejů v prohlížeči (Streamlit, jen lokálně)")
     board.add_argument("--port", type=int, help="port (výchozí 8501)")
+    mcp_cmd = commands.add_parser("mcp", help="MCP server jen pro čtení (stdio), spouští ho Claude Code/Desktop")
+    mcp_cmd.add_argument("--demo", action="store_true", help="nad vymyšlenými daty z data/sample/")
     run = commands.add_parser("run", help="denní agent: stáhne vše a pošle ranní souhrn e-mailem")
     run.add_argument("job", choices=["daily"])
     run.add_argument("--dry-run", action="store_true", help="souhrn jen vypsat, e-mail neposílat")
@@ -567,6 +569,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         from sales_tracker import dashboard
 
         return dashboard.launch(dashboard.Config(DB_PATH, STATE_PATH, CATALOG_PATH, demo=False), args.port)
+
+    if args.command == "mcp":
+        from sales_tracker import mcp_server
+
+        if args.demo:
+            mcp_server.run_demo()
+            return 0
+        # the client may start us from any folder: data paths are relative to the project
+        root = Path(__file__).resolve().parents[2]
+        mcp_server.run(mcp_server.Config(root / DB_PATH, root / STATE_PATH, root / CATALOG_PATH))
+        return 0
 
     if args.command == "exclude":
         reason = None if args.undo else args.reason.strip()

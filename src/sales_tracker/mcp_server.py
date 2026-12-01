@@ -1,0 +1,237 @@
+"""Local MCP server over the sales (spec M8): read-only, stdio, same numbers as the dashboard.
+
+Every number comes from overview.py, so an agent gets exactly what the dashboard and the morning
+e-mail show. The database is opened read-only (SQLite mode=ro), CZK comes from the rate cache only
+(no network during a call), and the `raw` column (buyer data) is never read.
+
+stdio: stdout belongs to the protocol. Nothing here may print; the SDK logs to stderr.
+"""
+
+import io
+import logging
+import sqlite3
+import tempfile
+import time
+from contextlib import redirect_stdout
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from pathlib import Path
+from typing import Annotated, Literal
+
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp_types import ToolAnnotations
+from pydantic import BaseModel, Field
+
+from sales_tracker import daily, fx, overview
+
+log = logging.getLogger("sales_tracker.mcp")
+
+MARKETPLACES = ("gumroad", "fab", "cgtrader", "cosmos")
+PeriodName = Literal["this_month", "last_month", "this_year", "last_12_months", "all", "custom"]
+READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
+INSTRUCTIONS = (
+    "Read-only access to Vítek's sales of 3D assets on Gumroad, Fab, CGTrader and Cosmos. "
+    "Net income is after marketplace fees. Amounts in different currencies are never added up; "
+    "czk is the sum converted at the Czech National Bank rate of each sale's day. "
+    "Never compute totals yourself: call a tool for the period you need."
+)
+
+
+@dataclass(frozen=True)
+class Config:
+    db_path: Path
+    state_path: Path
+    catalog_path: Path
+    demo: bool = False
+
+
+class CachedRates:
+    """ČNB rates from the fx_rates cache only (filled by the daily run and the dashboard). Never goes to
+    the network and never writes: a missing rate stays missing and the CZK sum says it is incomplete."""
+
+    error = None
+
+    def __init__(self, conn: sqlite3.Connection):
+        self.conn = conn
+
+    def rate(self, day: date, currency: str) -> Decimal | None:
+        if currency == fx.HOME:
+            return Decimal(1)
+        try:
+            row = self.conn.execute(
+                "SELECT czk_per_unit FROM fx_rates WHERE day = ? AND currency = ?", (day.isoformat(), currency)
+            ).fetchone()
+        except sqlite3.OperationalError:  # no cache table yet
+            return None
+        return None if row is None else Decimal(row[0])
+
+
+def connect_read_only(path: Path) -> sqlite3.Connection:
+    if not Path(path).exists():
+        raise ToolError(f"database not found: {path}")
+    return sqlite3.connect(f"file:{Path(path).resolve().as_posix()}?mode=ro", uri=True)
+
+
+# --- data --------------------------------------------------------------------------------------
+
+def _now(config: Config) -> datetime:
+    if config.demo:
+        from sales_tracker import demo
+
+        return demo.NOW
+    return datetime.now(UTC)
+
+
+def _load(config: Config) -> tuple[list[overview.Row], date]:
+    now = _now(config)
+    today = daily._local(now).date()
+    conn = connect_read_only(config.db_path)
+    try:
+        if config.demo:
+            from sales_tracker import demo
+
+            rates = demo.DemoRates()
+        else:
+            rates = CachedRates(conn)
+        rows = overview.load(conn, daily.CzkConverter(rates))
+    finally:
+        conn.close()
+    return rows, today
+
+
+def resolve_period(
+    name: str, today: date, date_from: date | None = None, date_to: date | None = None
+) -> overview.Period:
+    this_month, last_month, this_year, last_12, everything = overview.filter_periods(today)
+    named = {
+        "this_month": this_month, "last_month": last_month, "this_year": this_year,
+        "last_12_months": last_12, "all": everything,
+    }
+    if name != "custom":
+        if date_from or date_to:
+            raise ToolError("date_from/date_to are only used with period='custom'")
+        return named[name]
+    if date_from is None or date_to is None:
+        raise ToolError("period='custom' needs both date_from and date_to (YYYY-MM-DD)")
+    if date_from > date_to:
+        raise ToolError(f"date_from {date_from} is after date_to {date_to}")
+    return overview.Period(f"{date_from}–{date_to}", date_from, date_to)
+
+
+def check_marketplaces(marketplaces: list[str] | None) -> list[str] | None:
+    if marketplaces is None:
+        return None
+    unknown = [m for m in marketplaces if m not in MARKETPLACES]
+    if unknown:
+        raise ToolError(f"unknown marketplace {unknown[0]!r}, expected one of: {', '.join(MARKETPLACES)}")
+    return list(dict.fromkeys(marketplaces))
+
+
+# --- output (structured, with a schema the agent sees) --------------------------------------------
+
+class Amount(BaseModel):
+    currency: str
+    cents: int = Field(description="Integer cents (haléře for CZK).")
+    text: str = Field(description="Formatted for people, e.g. '45,90 USD'.")
+
+
+class Money(BaseModel):
+    units: int = Field(description="Units sold minus refunded units.")
+    net: list[Amount] = Field(description="Net income per original currency; never add these up.")
+    czk_haler: int | None = Field(description="Sum in CZK haléře at ČNB rates; null when a rate is missing.")
+    czk_complete: bool
+    czk_text: str
+    text: str = Field(description="The whole amount formatted like the dashboard.")
+
+
+class MarketplaceMoney(Money):
+    marketplace: str
+
+
+class PeriodOut(BaseModel):
+    first_day: date | None = Field(description="Inclusive, local time; null = from the first sale.")
+    last_day: date | None = Field(description="Inclusive, local time; null = until today.")
+
+
+class SalesSummary(BaseModel):
+    period: PeriodOut
+    today: date
+    total: Money
+    by_marketplace: list[MarketplaceMoney] = Field(description="Highest CZK income first.")
+
+
+def _money(total: overview.Total) -> dict:
+    return {
+        "units": total.units,
+        "net": [
+            Amount(currency=currency, cents=cents, text=daily.format_money(cents, currency))
+            for currency, cents in sorted(total.by_currency.items())
+        ],
+        "czk_haler": total.czk_complete,
+        "czk_complete": not total.czk_missing,
+        "czk_text": overview.czk_text(total) if total.by_currency else "0,00 Kč",
+        "text": overview.money(total),
+    }
+
+
+def _period(period: overview.Period) -> PeriodOut:
+    return PeriodOut(first_day=period.start, last_day=period.end)
+
+
+# --- server ------------------------------------------------------------------------------------
+
+def build(config: Config) -> MCPServer:
+    server = MCPServer("sales-tracker", instructions=INSTRUCTIONS, log_level="WARNING")
+
+    def timed(name: str):
+        started = time.monotonic()
+        return lambda: log.info("%s %.0f ms", name, (time.monotonic() - started) * 1000)
+
+    @server.tool(annotations=READ_ONLY)
+    def sales_summary(
+        period: Annotated[PeriodName, Field(description="Which period; 'custom' needs date_from and date_to.")],
+        date_from: Annotated[date | None, Field(description="First day (local time), only for 'custom'.")] = None,
+        date_to: Annotated[date | None, Field(description="Last day (local time), only for 'custom'.")] = None,
+        marketplaces: Annotated[
+            list[str] | None, Field(description=f"Only these marketplaces: {', '.join(MARKETPLACES)}.")
+        ] = None,
+    ) -> SalesSummary:
+        """Units sold and net income for a period: in total and per marketplace (highest income first).
+        Net is per original currency (never added across currencies), plus the CZK sum at ČNB rates."""
+        done = timed("sales_summary")
+        chosen = check_marketplaces(marketplaces)
+        rows, today = _load(config)
+        resolved = resolve_period(period, today, date_from, date_to)
+        selected = overview.select(rows, resolved, chosen)
+        result = SalesSummary(
+            period=_period(resolved),
+            today=today,
+            total=Money(**_money(overview.total(selected))),
+            by_marketplace=[
+                MarketplaceMoney(marketplace=name, **_money(value))
+                for name, value in overview.by_marketplace(selected)
+            ],
+        )
+        done()
+        return result
+
+    return server
+
+
+# --- running -----------------------------------------------------------------------------------
+
+def run(config: Config) -> None:
+    build(config).run("stdio")
+
+
+def run_demo() -> None:
+    """The demo's made-up database in a temp folder; data/private/ is never touched."""
+    from sales_tracker import demo
+
+    with tempfile.TemporaryDirectory(prefix="sales-tracker-mcp-demo-") as folder:
+        work = Path(folder)
+        with redirect_stdout(io.StringIO()):  # stdout is the protocol
+            demo.run(work=work)
+        run(Config(work / "sales.db", work / "state.json", work / "katalog.yaml", demo=True))

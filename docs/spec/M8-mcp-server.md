@@ -1,6 +1,6 @@
 # Specifikace M8: MCP server nad prodeji
 
-**Stav:** návrh, čeká na schválení Vítkem (2026-12-01). Nic není napsané.
+**Stav:** schváleno Vítkem 2026-12-01 (body 1–4 i prompt `weekly_review`). SDK `mcp` ověřeno na PyPI: 2.3.0.
 
 ## Cíl
 
