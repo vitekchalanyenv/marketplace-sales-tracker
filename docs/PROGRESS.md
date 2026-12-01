@@ -58,18 +58,21 @@
   nad `overview.py`; Kč jen z cache kurzů, sloupec `raw` se nečte. Testy prošly (403 celkem). Připojení do
   Claude Code přes `.mcp.json` ověřil Vítek. **Ověřeno na skutečných datech:** 5 odpovědí agenta sedí s nezávislým
   výpočtem z DB na haléř; agent přitom našel chybu „posledního prodeje“ u vyloučeného nákupu (opraveno, 404 testů).
-  Záznam ukázky vynechán (Vítek). **Hotovo.**
+  **Hotovo.**
+- 2026-12-01 – M8b úpravy po review (zadání v HANDOFF): screenshot Claude Code nad demo serverem v README
+  (`sales-tracker-demo` v `.mcp.json`, čísla ověřena proti demo datům), přesnější úvod README, veřejné
+  `catalog.product_names`, `overview.month_start`, `daily.local_time` místo vnitřních funkcí, logy doby běhu
+  nástrojů opravdu do stderr (test), sdílené parametry období (test schémat). Testy prošly (406), čísla MCP beze
+  změny. Bod 6 (rozdělit `cli.py`) odložen.
 
 ## Rozpracováno
 
-- M9 REST API: spec schválena Vítkem 2026-12-01, čeká na implementaci (po M8b).
+- M9 REST API: spec schválena Vítkem 2026-12-01, čeká na implementaci (M8b hotové).
 
 - M4b CGTrader přes API: čeká se na schválení přístupu (požádáno 2026-11-21). Starší měsíce se doplní až přes API.
 
 ## Čeká na Vítka
 
-
-- M8b: úpravy po review (zadání v `docs/HANDOFF.md`), hlavně ukázka MCP v README.
 
 
 - Přečíst README (psané jeho hlasem) a write-up a potvrdit, že sedí.

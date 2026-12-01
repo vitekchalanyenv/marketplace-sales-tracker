@@ -8,7 +8,7 @@ měsíc za 12 měsíců, stav zdrojů) se shodují s nezávislým výpočtem př
 chybu ve stavu zdrojů (vyloučený zkušební nákup jako poslední prodej Gumroadu), opraveno, viz `AI_CHYBY.md`.
 Pozorování: agent u Fabu odhadl, že listopad „bude nejspíš vyšší“, protože report končí 23. 11.; data to neříkají
 (portál Fabu za listopad žádný prodej neukázal). Nástroj vrací jen to, do kdy data sahají, příčinu si agent domyslel.
-Záznam ukázky do README vynechán (rozhodnutí Vítka 2026-12-01). **M8 hotové.**
+Ukázka v README: screenshot Claude Code nad `sales-tracker-demo` (M8b). **M8 hotové.**
 
 ## Cíl
 
@@ -93,6 +93,9 @@ týden a `source_status`, napiš 3 věty“. Ukazuje i třetí typ MCP primitiv 
 - Žádný zápis (sync, import, exclude), žádné spouštění denního agenta.
 - Žádný vzdálený server, OAuth ani sdílení s jinými lidmi.
 - Žádná nová čísla, která neumí přehled (jen jiný přístup ke stejným výpočtům).
+- Výkon: každé volání načte všechny prodeje do paměti a počítá v Pythonu (pro stovky řádků stačí, výpočet je
+  jeden pro přehled, e-mail i MCP). Pro víc dat by se agregovalo v SQL.
+- Vzdálený přístup by znamenal HTTP transport, OAuth a oprávnění po nástrojích; mimo rozsah.
 
 ## Pořadí prací
 
