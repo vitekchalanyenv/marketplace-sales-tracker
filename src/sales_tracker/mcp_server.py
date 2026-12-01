@@ -8,6 +8,7 @@ stdio: stdout belongs to the protocol. Nothing here may print; the SDK logs to s
 """
 
 import io
+import json
 import logging
 import sqlite3
 import tempfile
@@ -24,7 +25,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 from pydantic import BaseModel, Field
 
-from sales_tracker import daily, fx, overview
+from sales_tracker import daily, fx, overview, weekly
 
 log = logging.getLogger("sales_tracker.mcp")
 
@@ -45,6 +46,8 @@ class Config:
     state_path: Path
     catalog_path: Path
     demo: bool = False
+    fab_dir: Path | None = None  # hand-uploaded reports, for "data until …" (spec M5c)
+    cgtrader_dir: Path | None = None
 
 
 class CachedRates:
@@ -82,6 +85,12 @@ def _now(config: Config) -> datetime:
 
         return demo.NOW
     return datetime.now(UTC)
+
+
+def _product_names(catalog_path: Path):
+    from sales_tracker import dashboard
+
+    return dashboard._product_names(catalog_path)
 
 
 def _load(config: Config) -> tuple[list[overview.Row], date]:
@@ -180,6 +189,61 @@ def _period(period: overview.Period) -> PeriodOut:
     return PeriodOut(first_day=period.start, last_day=period.end)
 
 
+class ProductOut(BaseModel):
+    product: str = Field(description="Catalog name; unmatched sales start with 'nespárováno:'.")
+    matched: bool = Field(description="Matched to a catalog product (the same product across marketplaces).")
+    units_by_marketplace: dict[str, int]
+    money: Money
+
+
+class ProductBreakdown(BaseModel):
+    period: PeriodOut
+    today: date
+    products: list[ProductOut] = Field(description="Matched products first, then by CZK income.")
+
+
+class MonthOut(BaseModel):
+    month: str = Field(description="YYYY-MM, local time.")
+    marketplace: str
+    czk_haler: int = Field(description="CZK haléře of the sales that have a rate.")
+    czk_complete: bool
+
+
+class MonthlyTrend(BaseModel):
+    today: date
+    months: list[MonthOut] = Field(description="Oldest first; months without sales are there with 0.")
+
+
+class SaleOut(BaseModel):
+    when: str = Field(description="Local date, with the time where the marketplace gives it.")
+    marketplace: str
+    product: str
+    units: int = Field(description="Negative for a refund.")
+    net: Amount
+    czk_haler: int | None
+
+
+class SalesList(BaseModel):
+    period: PeriodOut
+    today: date
+    count_in_period: int = Field(description="How many sales match; the list is cut at 'limit'.")
+    sales: list[SaleOut] = Field(description="Newest first.")
+
+
+class SourceOut(BaseModel):
+    marketplace: str
+    automatic: bool = Field(description="Downloaded by the daily agent; otherwise reports are uploaded by hand.")
+    last_sale: date | None = Field(description="Newest sale in the database, local date.")
+    last_update: datetime | None = Field(description="Last successful download, or last new record for manual ones.")
+    stale: bool = Field(description="Needs attention, by the same rules as the morning e-mail.")
+    note: str | None = Field(description="The morning e-mail's status line for hand-uploaded reports.")
+
+
+class SourceStatusOut(BaseModel):
+    today: date
+    sources: list[SourceOut]
+
+
 # --- server ------------------------------------------------------------------------------------
 
 def build(config: Config) -> MCPServer:
@@ -216,6 +280,149 @@ def build(config: Config) -> MCPServer:
         )
         done()
         return result
+
+    @server.tool(annotations=READ_ONLY)
+    def product_breakdown(
+        period: Annotated[PeriodName, Field(description="Which period; 'custom' needs date_from and date_to.")],
+        date_from: Annotated[date | None, Field(description="First day (local time), only for 'custom'.")] = None,
+        date_to: Annotated[date | None, Field(description="Last day (local time), only for 'custom'.")] = None,
+        marketplaces: Annotated[
+            list[str] | None, Field(description=f"Only these marketplaces: {', '.join(MARKETPLACES)}.")
+        ] = None,
+    ) -> ProductBreakdown:
+        """Per catalog product across all marketplaces: units on each marketplace and net income.
+        Use it for 'which product sells best' or 'which product sells on the most platforms'."""
+        done = timed("product_breakdown")
+        chosen = check_marketplaces(marketplaces)
+        rows, today = _load(config)
+        resolved = resolve_period(period, today, date_from, date_to)
+        lines = overview.products(overview.select(rows, resolved, chosen), _product_names(config.catalog_path))
+        result = ProductBreakdown(
+            period=_period(resolved), today=today,
+            products=[
+                ProductOut(
+                    product=line.name, matched=line.matched,
+                    units_by_marketplace=dict(sorted(line.units_by_marketplace.items())),
+                    money=Money(**_money(line.total)),
+                )
+                for line in lines
+            ],
+        )
+        done()
+        return result
+
+    @server.tool(annotations=READ_ONLY)
+    def monthly_trend(
+        months: Annotated[int, Field(ge=1, le=36, description="How many months back, this month included.")] = 12,
+    ) -> MonthlyTrend:
+        """Net income in CZK per month and marketplace (the dashboard's chart), oldest month first."""
+        done = timed("monthly_trend")
+        rows, today = _load(config)
+        first = overview._month_start(today, months - 1)
+        bars = overview.monthly(overview.select(rows, overview.Period("", first, today)))
+        result = MonthlyTrend(
+            today=today,
+            months=[
+                MonthOut(month=bar.month, marketplace=bar.marketplace, czk_haler=bar.czk,
+                         czk_complete=not bar.incomplete)
+                for bar in bars
+            ],
+        )
+        done()
+        return result
+
+    @server.tool(annotations=READ_ONLY)
+    def list_sales(
+        period: Annotated[PeriodName, Field(description="Which period; 'custom' needs date_from and date_to.")],
+        date_from: Annotated[date | None, Field(description="First day (local time), only for 'custom'.")] = None,
+        date_to: Annotated[date | None, Field(description="Last day (local time), only for 'custom'.")] = None,
+        marketplaces: Annotated[
+            list[str] | None, Field(description=f"Only these marketplaces: {', '.join(MARKETPLACES)}.")
+        ] = None,
+        product: Annotated[
+            str | None, Field(description="Only sales whose product name contains this text (case-insensitive).")
+        ] = None,
+        limit: Annotated[int, Field(ge=1, le=100, description="At most this many, newest first.")] = 20,
+    ) -> SalesList:
+        """Individual sales, newest first: date, marketplace, product, units, net amount and CZK.
+        No buyer data."""
+        done = timed("list_sales")
+        chosen = check_marketplaces(marketplaces)
+        rows, today = _load(config)
+        resolved = resolve_period(period, today, date_from, date_to)
+        names = _product_names(config.catalog_path)
+
+        def name(row: overview.Row) -> str:
+            return names(row.product_key) if row.product_key else (row.title or "(bez názvu)")
+
+        selected = overview.select(rows, resolved, chosen)
+        if product:
+            needle = product.casefold()
+            selected = [row for row in selected if needle in name(row).casefold()]
+        result = SalesList(
+            period=_period(resolved), today=today, count_in_period=len(selected),
+            sales=[
+                SaleOut(
+                    when=overview.when(row), marketplace=row.marketplace, product=name(row),
+                    units=row.quantity,
+                    net=Amount(currency=row.currency, cents=row.net_cents,
+                               text=daily.format_money(row.net_cents, row.currency)),
+                    czk_haler=row.czk,
+                )
+                for row in overview.recent(selected, limit)
+            ],
+        )
+        done()
+        return result
+
+    @server.tool(annotations=READ_ONLY)
+    def source_status() -> SourceStatusOut:
+        """Per marketplace: newest sale, last update and whether it is stale (same rules as the morning
+        e-mail). Fab and CGTrader reports are uploaded by hand, so their data may end earlier."""
+        done = timed("source_status")
+        now = _now(config)
+        today = daily._local(now).date()
+        try:
+            state = json.loads(config.state_path.read_text(encoding="utf-8"))
+        except (FileNotFoundError, ValueError):
+            state = {}
+        conn = connect_read_only(config.db_path)
+        try:
+            statuses = overview.sources(conn, state, now)
+            notes = {}
+            if config.fab_dir is not None and config.cgtrader_dir is not None:
+                from sales_tracker import manual
+
+                notes = {m.key: m for m in manual.statuses(conn, today, config.fab_dir, config.cgtrader_dir)}
+        finally:
+            conn.close()
+        result = SourceStatusOut(
+            today=today,
+            sources=[
+                SourceOut(
+                    marketplace=s.marketplace, automatic=s.automatic,
+                    last_sale=daily._local(s.last_sale).date() if s.last_sale else None,
+                    last_update=s.last_update,
+                    stale=s.stale or (s.marketplace in notes and notes[s.marketplace].warning),
+                    note=notes[s.marketplace].text if s.marketplace in notes else None,
+                )
+                for s in statuses
+            ],
+        )
+        done()
+        return result
+
+    @server.prompt(title="Weekly review")
+    def weekly_review() -> str:
+        """Review last week's sales in three sentences, using the tools for every number."""
+        first, last = weekly.last_week(daily._local(_now(config)).date())
+        return (
+            f"Call sales_summary with period='custom', date_from='{first}', date_to='{last}' (last week, "
+            "Monday to Sunday), then source_status. Write three sentences in Czech about last week: income "
+            "and units, which marketplace and product mattered, and whether any source needs attention. "
+            "Use only numbers that the tools returned, formatted as they gave them (the 'text' fields); "
+            "do not add currencies together and do not guess causes."
+        )
 
     return server
 

@@ -126,6 +126,99 @@ def test_cached_rates_never_fetch_and_report_missing(tmp_path):
     assert rates.rate(date(2026, 1, 6), "CZK") == 1
 
 
+def names(config):
+    from sales_tracker import dashboard
+
+    return dashboard._product_names(config.catalog_path)
+
+
+def test_product_breakdown_equals_overview(config):
+    data = call(config, "product_breakdown", {"period": "this_year"}).structured_content
+    resolved = mcp_server.resolve_period("this_year", TODAY)
+    lines = overview.products(overview.select(expected_rows(config), resolved), names(config))
+    assert [p["product"] for p in data["products"]] == [line.name for line in lines]
+    for got, line in zip(data["products"], lines, strict=True):
+        assert got["money"]["units"] == line.total.units
+        assert got["money"]["czk_haler"] == line.total.czk_complete
+        assert got["units_by_marketplace"] == line.units_by_marketplace
+    assert any(len(p["units_by_marketplace"]) > 1 for p in data["products"])  # matching across platforms
+
+
+def test_monthly_trend_equals_overview(config):
+    data = call(config, "monthly_trend", {"months": 3}).structured_content
+    first = overview._month_start(TODAY, 2)
+    bars = overview.monthly(overview.select(expected_rows(config), overview.Period("", first, TODAY)))
+    assert [(m["month"], m["marketplace"], m["czk_haler"]) for m in data["months"]] == [
+        (b.month, b.marketplace, b.czk) for b in bars
+    ]
+    assert all(m["month"] >= f"{first:%Y-%m}" for m in data["months"])
+
+
+def test_list_sales_newest_first_with_limit_and_product_filter(config):
+    data = call(config, "list_sales", {"period": "all", "limit": 5}).structured_content
+    rows = expected_rows(config)
+    assert data["count_in_period"] == len(rows)
+    assert len(data["sales"]) == 5
+    assert [s["when"] for s in data["sales"]] == [overview.when(r) for r in overview.recent(rows, 5)]
+
+    product = data["sales"][0]["product"]
+    filtered = call(config, "list_sales", {"period": "all", "product": product.upper()[:6]}).structured_content
+    assert filtered["count_in_period"] >= 1
+    assert all(product.upper()[:6].casefold() in s["product"].casefold() for s in filtered["sales"])
+
+
+@pytest.mark.parametrize("limit", [0, 101, 500])
+def test_list_sales_limit_is_enforced(config, limit):
+    result = call(config, "list_sales", {"period": "all", "limit": limit})
+    assert result.is_error
+
+
+@pytest.mark.parametrize("months", [0, 37])
+def test_monthly_trend_months_are_enforced(config, months):
+    assert call(config, "monthly_trend", {"months": months}).is_error
+
+
+def test_source_status_has_every_marketplace(config):
+    data = call(config, "source_status").structured_content
+    assert [s["marketplace"] for s in data["sources"]] == list(daily.MARKETPLACE_NAMES)
+    automatic = {s["marketplace"] for s in data["sources"] if s["automatic"]}
+    assert automatic == set(daily.WATCHED)
+
+
+def test_no_buyer_data_in_any_output(config):
+    """The demo's Gumroad sales carry made-up buyer e-mails in `raw`; none may come out."""
+    outputs = [
+        call(config, "sales_summary", {"period": "all"}),
+        call(config, "product_breakdown", {"period": "all"}),
+        call(config, "monthly_trend", {"months": 36}),
+        call(config, "list_sales", {"period": "all", "limit": 100}),
+        call(config, "source_status"),
+    ]
+    conn = sqlite3.connect(config.db_path)
+    raw = " ".join(r for (r,) in conn.execute("SELECT raw FROM sales WHERE raw IS NOT NULL"))
+    conn.close()
+    assert "@" in raw  # the test would mean nothing otherwise
+    for result in outputs:
+        assert not result.is_error
+        text = " ".join(block.text for block in result.content) + str(result.structured_content)
+        assert "@" not in text
+        for word in ("email", "purchaser", "license_key", "ip_country"):
+            assert word not in text
+
+
+def test_weekly_review_prompt_points_at_last_week(config):
+    async def go():
+        async with Client(mcp_server.build(config)) as client:
+            listed = [p.name for p in (await client.list_prompts()).prompts]
+            return listed, await client.get_prompt("weekly_review")
+
+    listed, prompt = anyio.run(go)
+    assert listed == ["weekly_review"]
+    text = prompt.messages[0].content.text
+    assert "date_from='2026-01-19'" in text and "date_to='2026-01-25'" in text  # demo today: Mon 26. 1.
+    assert "sales_summary" in text and "source_status" in text
+
+
 def test_stdio_demo_server_as_a_separate_process(tmp_path):
     """The real path a client uses: `mcp --demo` as a subprocess over stdio. Fails if anything
     prints to stdout (it would corrupt the protocol). Started from another folder on purpose."""

@@ -38,6 +38,22 @@ on `127.0.0.1` only, with Streamlit's usage statistics off, and all numbers come
 
 <img src="docs/img/dashboard.png" alt="Dashboard on made-up demo data" width="700">
 
+## Ask Claude about the sales (MCP)
+
+A local [MCP](https://modelcontextprotocol.io) server lets Claude Code or Claude Desktop answer "how much did I make on
+Fab this year?" or "which product sells on the most platforms?" with **the same numbers as the dashboard**: its five
+tools (`sales_summary`, `product_breakdown`, `monthly_trend`, `list_sales`, `source_status`) call the same tested
+module, they do not compute anything of their own. Designed as an interface for an agent, not a database dump:
+
+- **read-only by construction** — SQLite opened with `mode=ro`, tools annotated read-only, no sync or import tools;
+- **stdio only** — no port, no network; CZK comes from the rate cache, the server never downloads;
+- **no buyer data** — the column holding buyer e-mails is never read (a test greps every output for them);
+- **typed output** — money as integer cents with currency plus formatted text, so the agent never has to convert;
+  bad input (an unknown marketplace, `limit=500`) gets a one-line error the agent can act on.
+
+A `weekly_review` prompt shows the third MCP primitive: it tells the agent which tools to call for last week.
+Setup in [`docs/USAGE.md`](docs/USAGE.md#mcp-server-ask-claude-about-the-sales); `mcp --demo` runs it on made-up data.
+
 ## How it works
 
 ```mermaid
@@ -51,6 +67,7 @@ flowchart LR
     K[catalog.yaml<br/>same product, different names] --> DB
     DB --> R[morning report<br/>code computes every number]
     DB --> D[dashboard<br/>Streamlit, local only]
+    DB --> S[MCP server<br/>read-only, stdio]
     X[ČNB exchange rates] --> R
     R --> W{Monday?}
     W -->|yes| CL[Claude writes commentary] --> V[number check<br/>reject if any number<br/>is not in the data]

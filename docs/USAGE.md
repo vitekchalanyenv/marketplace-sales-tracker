@@ -64,6 +64,7 @@ uv run python -m sales_tracker mcp          # started by the client, not by hand
 uv run python -m sales_tracker mcp --demo   # the same over the made-up demo data
 ```
 
+- **Tools:** `sales_summary`, `product_breakdown`, `monthly_trend`, `list_sales`, `source_status`; prompt `weekly_review`.
 - **Claude Code:** the project's [`.mcp.json`](../.mcp.json) declares the server `sales-tracker`. Open a new
   session in this folder and approve the server when asked; `/mcp` shows whether it is connected.
 - For the demo data, change the args to `["run", "python", "-m", "sales_tracker", "mcp", "--demo"]`.

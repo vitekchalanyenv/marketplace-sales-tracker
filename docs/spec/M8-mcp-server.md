@@ -1,6 +1,9 @@
 # Specifikace M8: MCP server nad prodeji
 
 **Stav:** schváleno Vítkem 2026-12-01 (body 1–4 i prompt `weekly_review`). SDK `mcp` ověřeno na PyPI: 2.3.0.
+Napsáno, testy prošly (všech 5 nástrojů i prompt; shoda s `overview.py`, read-only, bez dat o kupujících, limity,
+stdio jako samostatný proces). Připojení přes `.mcp.json` v Claude Code ověřil Vítek 2026-12-01. Zbývá ověření
+na skutečných datech (5 otázek) a záznam ukázky.
 
 ## Cíl
 

@@ -578,7 +578,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         # the client may start us from any folder: data paths are relative to the project
         root = Path(__file__).resolve().parents[2]
-        mcp_server.run(mcp_server.Config(root / DB_PATH, root / STATE_PATH, root / CATALOG_PATH))
+        mcp_server.run(mcp_server.Config(
+            root / DB_PATH, root / STATE_PATH, root / CATALOG_PATH,
+            fab_dir=root / FAB_DIR, cgtrader_dir=root / CGTRADER_DIR,
+        ))
         return 0
 
     if args.command == "exclude":
