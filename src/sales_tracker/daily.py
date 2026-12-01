@@ -193,7 +193,7 @@ class CzkConverter:
         self.rates = rates
 
     def __call__(self, cents: int, currency: str, sold_at: str) -> int | None:
-        rate = self.rates.rate(_local(sold_at).date(), currency)
+        rate = self.rates.rate(local_time(sold_at).date(), currency)
         return None if rate is None else fx.to_czk(cents, rate)
 
     @property
@@ -223,7 +223,7 @@ def _plural_days(n: int) -> str:
     return "1 dnem" if n == 1 else f"{n} dny"
 
 
-def _local(moment: datetime | str) -> datetime:
+def local_time(moment: datetime | str) -> datetime:
     if isinstance(moment, str):
         moment = datetime.fromisoformat(moment)
     return moment.astimezone(LOCAL_TZ)
@@ -234,7 +234,7 @@ DAY_ONLY = {"fab", "cgtrader"}  # their reports give the day, not the time
 
 def _when(moment: datetime | str, year: int | None = None, time: bool = True) -> str:
     """'21. 11. 23:57'; with the year when it differs from `year` (the report's year)."""
-    local = _local(moment)
+    local = local_time(moment)
     shown_year = f" {local.year}" if year is not None and local.year != year else ""
     clock = f" {local:%H:%M}" if time else ""
     return f"{local.day}. {local.month}.{shown_year}{clock}"
@@ -461,7 +461,7 @@ def run_daily(
         conn.close()
 
     results = [run_step(step) for step in steps]
-    day = _local(now).date()
+    day = local_time(now).date()
 
     conn = db.connect(db_path)
     try:

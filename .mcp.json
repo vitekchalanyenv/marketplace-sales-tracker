@@ -4,6 +4,11 @@
       "type": "stdio",
       "command": "uv",
       "args": ["run", "python", "-m", "sales_tracker", "mcp"]
+    },
+    "sales-tracker-demo": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "python", "-m", "sales_tracker", "mcp", "--demo"]
     }
   }
 }

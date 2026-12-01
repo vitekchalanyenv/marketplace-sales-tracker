@@ -12,7 +12,7 @@ import anyio
 import pytest
 from mcp import Client
 
-from sales_tracker import daily, demo, mcp_server, overview
+from sales_tracker import catalog, daily, demo, mcp_server, overview
 
 
 @pytest.fixture(scope="module")
@@ -47,7 +47,7 @@ def expected_rows(config):
         conn.close()
 
 
-TODAY = daily._local(demo.NOW).date()
+TODAY = daily.local_time(demo.NOW).date()
 
 
 @pytest.mark.parametrize("period", ["this_month", "last_month", "this_year", "last_12_months", "all"])
@@ -127,9 +127,7 @@ def test_cached_rates_never_fetch_and_report_missing(tmp_path):
 
 
 def names(config):
-    from sales_tracker import dashboard
-
-    return dashboard._product_names(config.catalog_path)
+    return catalog.product_names(config.catalog_path)
 
 
 def test_product_breakdown_equals_overview(config):
@@ -146,7 +144,7 @@ def test_product_breakdown_equals_overview(config):
 
 def test_monthly_trend_equals_overview(config):
     data = call(config, "monthly_trend", {"months": 3}).structured_content
-    first = overview._month_start(TODAY, 2)
+    first = overview.month_start(TODAY, 2)
     bars = overview.monthly(overview.select(expected_rows(config), overview.Period("", first, TODAY)))
     assert [(m["month"], m["marketplace"], m["czk_haler"]) for m in data["months"]] == [
         (b.month, b.marketplace, b.czk) for b in bars
@@ -241,3 +239,23 @@ def test_stdio_demo_server_as_a_separate_process(tmp_path):
     assert not result.is_error
     assert result.structured_content["total"]["units"] > 0
     assert not any(tmp_path.iterdir())  # nothing written where it was started
+
+
+def test_each_call_logs_tool_and_duration_without_numbers(config):
+    stream = io.StringIO()
+    handler = mcp_server.configure_logging(stream)
+    try:
+        call(config, "list_sales", {"period": "all", "limit": 3})
+    finally:
+        mcp_server.log.removeHandler(handler)
+    line = stream.getvalue().strip()
+    assert "list_sales" in line and line.endswith(" ms")
+    assert "USD" not in line and "Kč" not in line
+
+
+def test_period_parameters_are_the_same_in_every_tool(config):
+    listed = {tool.name: tool.input_schema["properties"] for tool in tools(config)}
+    with_period = [props for props in listed.values() if "period" in props]
+    assert len(with_period) == 3
+    for name in ("period", "date_from", "date_to", "marketplaces"):
+        assert len({str(props[name]) for props in with_period}) == 1

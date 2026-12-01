@@ -6,6 +6,7 @@ a product for an unmatched listing; a wrong automatic match would silently disto
 
 import difflib
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -217,3 +218,14 @@ def load_catalog(path: Path) -> Catalog:
     if errors:
         raise CatalogError(errors)
     return Catalog(products)
+
+
+def product_names(path: Path) -> Callable[[str], str]:
+    """Product key -> catalog name, for display. A missing or broken catalog shows the keys as they are,
+    so a view of the sales never fails because of the catalog."""
+    try:
+        catalog = load_catalog(path)
+    except (FileNotFoundError, CatalogError):
+        return lambda key: key
+    keys = {product.key for product in catalog.products}
+    return lambda key: catalog.name_of(key) if key in keys else key

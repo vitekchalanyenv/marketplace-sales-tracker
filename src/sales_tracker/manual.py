@@ -40,7 +40,7 @@ def fab_until(folder: Path, conn: sqlite3.Connection) -> tuple[date | None, bool
     if ends:
         return max(ends), True
     newest = conn.execute("SELECT MAX(sold_at) FROM sales WHERE marketplace = 'fab'").fetchone()[0]
-    return (daily._local(newest).date() if newest else None), False
+    return (daily.local_time(newest).date() if newest else None), False
 
 
 def cgtrader_until(folder: Path) -> tuple[int, int] | None:
@@ -54,7 +54,7 @@ def cgtrader_until(folder: Path) -> tuple[int, int] | None:
         except cgtrader.CgtraderFormatError:
             continue
         for sale in report.sales:
-            day = daily._local(sale.sold_at).date()
+            day = daily.local_time(sale.sold_at).date()
             month = (day.year, day.month)
             newest = month if newest is None or month > newest else newest
     return newest

@@ -11,6 +11,7 @@ import io
 import json
 import logging
 import sqlite3
+import sys
 import tempfile
 import time
 from contextlib import redirect_stdout
@@ -25,12 +26,31 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 from pydantic import BaseModel, Field
 
-from sales_tracker import daily, fx, overview, weekly
+from sales_tracker import catalog, daily, fx, overview, weekly
 
 log = logging.getLogger("sales_tracker.mcp")
 
+
+def configure_logging(stream=None) -> logging.Handler:
+    """One line per tool call (name and duration, never amounts or names) to stderr. Our own handler:
+    the SDK's log level stays at WARNING so its request chatter does not flood the client's log."""
+    handler = logging.StreamHandler(stream or sys.stderr)
+    handler.setFormatter(logging.Formatter("%(asctime)s %(name)s %(message)s"))
+    log.handlers[:] = [handler]
+    log.setLevel(logging.INFO)
+    log.propagate = False
+    return handler
+
 MARKETPLACES = ("gumroad", "fab", "cgtrader", "cosmos")
 PeriodName = Literal["this_month", "last_month", "this_year", "last_12_months", "all", "custom"]
+# The same period and marketplace parameters in every tool that takes them: one definition, so their
+# descriptions (what the agent reads to fill them in) cannot drift apart.
+PeriodParam = Annotated[PeriodName, Field(description="Which period; 'custom' needs date_from and date_to.")]
+DateFromParam = Annotated[date | None, Field(description="First day (local time), only for 'custom'.")]
+DateToParam = Annotated[date | None, Field(description="Last day (local time), only for 'custom'.")]
+MarketplacesParam = Annotated[
+    list[str] | None, Field(description=f"Only these marketplaces: {', '.join(MARKETPLACES)}.")
+]
 READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
 INSTRUCTIONS = (
     "Read-only access to Vítek's sales of 3D assets on Gumroad, Fab, CGTrader and Cosmos. "
@@ -87,15 +107,9 @@ def _now(config: Config) -> datetime:
     return datetime.now(UTC)
 
 
-def _product_names(catalog_path: Path):
-    from sales_tracker import dashboard
-
-    return dashboard._product_names(catalog_path)
-
-
 def _load(config: Config) -> tuple[list[overview.Row], date]:
     now = _now(config)
-    today = daily._local(now).date()
+    today = daily.local_time(now).date()
     conn = connect_read_only(config.db_path)
     try:
         if config.demo:
@@ -255,12 +269,10 @@ def build(config: Config) -> MCPServer:
 
     @server.tool(annotations=READ_ONLY)
     def sales_summary(
-        period: Annotated[PeriodName, Field(description="Which period; 'custom' needs date_from and date_to.")],
-        date_from: Annotated[date | None, Field(description="First day (local time), only for 'custom'.")] = None,
-        date_to: Annotated[date | None, Field(description="Last day (local time), only for 'custom'.")] = None,
-        marketplaces: Annotated[
-            list[str] | None, Field(description=f"Only these marketplaces: {', '.join(MARKETPLACES)}.")
-        ] = None,
+        period: PeriodParam,
+        date_from: DateFromParam = None,
+        date_to: DateToParam = None,
+        marketplaces: MarketplacesParam = None,
     ) -> SalesSummary:
         """Units sold and net income for a period: in total and per marketplace (highest income first).
         Net is per original currency (never added across currencies), plus the CZK sum at ČNB rates."""
@@ -283,12 +295,10 @@ def build(config: Config) -> MCPServer:
 
     @server.tool(annotations=READ_ONLY)
     def product_breakdown(
-        period: Annotated[PeriodName, Field(description="Which period; 'custom' needs date_from and date_to.")],
-        date_from: Annotated[date | None, Field(description="First day (local time), only for 'custom'.")] = None,
-        date_to: Annotated[date | None, Field(description="Last day (local time), only for 'custom'.")] = None,
-        marketplaces: Annotated[
-            list[str] | None, Field(description=f"Only these marketplaces: {', '.join(MARKETPLACES)}.")
-        ] = None,
+        period: PeriodParam,
+        date_from: DateFromParam = None,
+        date_to: DateToParam = None,
+        marketplaces: MarketplacesParam = None,
     ) -> ProductBreakdown:
         """Per catalog product across all marketplaces: units on each marketplace and net income.
         Use it for 'which product sells best' or 'which product sells on the most platforms'."""
@@ -296,7 +306,7 @@ def build(config: Config) -> MCPServer:
         chosen = check_marketplaces(marketplaces)
         rows, today = _load(config)
         resolved = resolve_period(period, today, date_from, date_to)
-        lines = overview.products(overview.select(rows, resolved, chosen), _product_names(config.catalog_path))
+        lines = overview.products(overview.select(rows, resolved, chosen), catalog.product_names(config.catalog_path))
         result = ProductBreakdown(
             period=_period(resolved), today=today,
             products=[
@@ -318,7 +328,7 @@ def build(config: Config) -> MCPServer:
         """Net income in CZK per month and marketplace (the dashboard's chart), oldest month first."""
         done = timed("monthly_trend")
         rows, today = _load(config)
-        first = overview._month_start(today, months - 1)
+        first = overview.month_start(today, months - 1)
         bars = overview.monthly(overview.select(rows, overview.Period("", first, today)))
         result = MonthlyTrend(
             today=today,
@@ -333,12 +343,10 @@ def build(config: Config) -> MCPServer:
 
     @server.tool(annotations=READ_ONLY)
     def list_sales(
-        period: Annotated[PeriodName, Field(description="Which period; 'custom' needs date_from and date_to.")],
-        date_from: Annotated[date | None, Field(description="First day (local time), only for 'custom'.")] = None,
-        date_to: Annotated[date | None, Field(description="Last day (local time), only for 'custom'.")] = None,
-        marketplaces: Annotated[
-            list[str] | None, Field(description=f"Only these marketplaces: {', '.join(MARKETPLACES)}.")
-        ] = None,
+        period: PeriodParam,
+        date_from: DateFromParam = None,
+        date_to: DateToParam = None,
+        marketplaces: MarketplacesParam = None,
         product: Annotated[
             str | None, Field(description="Only sales whose product name contains this text (case-insensitive).")
         ] = None,
@@ -350,7 +358,7 @@ def build(config: Config) -> MCPServer:
         chosen = check_marketplaces(marketplaces)
         rows, today = _load(config)
         resolved = resolve_period(period, today, date_from, date_to)
-        names = _product_names(config.catalog_path)
+        names = catalog.product_names(config.catalog_path)
 
         def name(row: overview.Row) -> str:
             return names(row.product_key) if row.product_key else (row.title or "(bez názvu)")
@@ -381,7 +389,7 @@ def build(config: Config) -> MCPServer:
         e-mail). Fab and CGTrader reports are uploaded by hand, so their data may end earlier."""
         done = timed("source_status")
         now = _now(config)
-        today = daily._local(now).date()
+        today = daily.local_time(now).date()
         try:
             state = json.loads(config.state_path.read_text(encoding="utf-8"))
         except (FileNotFoundError, ValueError):
@@ -401,7 +409,7 @@ def build(config: Config) -> MCPServer:
             sources=[
                 SourceOut(
                     marketplace=s.marketplace, automatic=s.automatic,
-                    last_sale=daily._local(s.last_sale).date() if s.last_sale else None,
+                    last_sale=daily.local_time(s.last_sale).date() if s.last_sale else None,
                     last_update=s.last_update,
                     stale=s.stale or (s.marketplace in notes and notes[s.marketplace].warning),
                     note=notes[s.marketplace].text if s.marketplace in notes else None,
@@ -415,7 +423,7 @@ def build(config: Config) -> MCPServer:
     @server.prompt(title="Weekly review")
     def weekly_review() -> str:
         """Review last week's sales in three sentences, using the tools for every number."""
-        first, last = weekly.last_week(daily._local(_now(config)).date())
+        first, last = weekly.last_week(daily.local_time(_now(config)).date())
         return (
             f"Call sales_summary with period='custom', date_from='{first}', date_to='{last}' (last week, "
             "Monday to Sunday), then source_status. Write three sentences in Czech about last week: income "
@@ -430,6 +438,7 @@ def build(config: Config) -> MCPServer:
 # --- running -----------------------------------------------------------------------------------
 
 def run(config: Config) -> None:
+    configure_logging()
     build(config).run("stdio")
 
 

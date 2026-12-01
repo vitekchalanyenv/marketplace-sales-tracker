@@ -24,7 +24,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from sales_tracker import daily, db, demo, weekly
+from sales_tracker import catalog, daily, db, demo, weekly
 
 EVAL_DIR = Path(__file__).resolve().parents[1] / "docs" / "eval"
 NAME_SLOTS = re.compile(r"(obdobi|predchozi_obdobi|produkt\d+|nejlepsi_marketplace|nejprodavanejsi_produkt|smer_\w+)")
@@ -87,7 +87,7 @@ def demo_facts(work: Path) -> dict:
     try:
         day = demo.NOW.astimezone(daily.LOCAL_TZ).date()
         return weekly.week_facts(
-            conn, day, daily.CzkConverter(demo.DemoRates()), demo._product_names(work / "katalog.yaml")
+            conn, day, daily.CzkConverter(demo.DemoRates()), catalog.product_names(work / "katalog.yaml")
         )
     finally:
         conn.close()

@@ -122,22 +122,12 @@ class Data:
     loaded_at: datetime
 
 
-def _product_names(catalog_path: Path):
-    from sales_tracker import catalog as catalog_mod
-
-    try:
-        catalog = catalog_mod.load_catalog(catalog_path)
-        keys = {p.key for p in catalog.products}
-    except (FileNotFoundError, catalog_mod.CatalogError):
-        return lambda key: key
-    return lambda key: catalog.name_of(key) if key in keys else key
-
 
 def load_data(config: Config) -> Data:
     from sales_tracker import daily, db, demo, fx, overview
 
     now = demo.NOW if config.demo else datetime.now(UTC)
-    today = daily._local(now).date()
+    today = daily.local_time(now).date()
     conn = db.connect(config.db_path)
     try:
         rates = demo.DemoRates() if config.demo else fx.Rates(conn, today, fx.polite(fx.fetch_cnb))
@@ -169,13 +159,15 @@ def render() -> None:
 
     data = cached(config)
     name = daily._name
-    product_name = _product_names(config.catalog_path)
+    from sales_tracker.catalog import product_names
+
+    product_name = product_names(config.catalog_path)
 
     st.title("Přehled prodejů")
     if config.demo:
         st.info("Demo: vymyšlená data z data/sample/, pevné „dnes“ a vymyšlené kurzy.")
     st.caption(
-        f"Data k {daily._local(data.loaded_at):%d. %m. %Y %H:%M}. Čistý příjem po poplatcích, bez "
+        f"Data k {daily.local_time(data.loaded_at):%d. %m. %Y %H:%M}. Čistý příjem po poplatcích, bez "
         "vyloučených prodejů. Kč podle kurzu ČNB ke dni prodeje."
     )
     if data.rate_error:
@@ -300,7 +292,7 @@ def render() -> None:
     def moment(value: datetime | None, marketplace: str) -> str:
         if value is None:
             return "–"
-        local = daily._local(value)
+        local = daily.local_time(value)
         clock = "" if marketplace in daily.DAY_ONLY else f" {local:%H:%M}"
         return f"{local.day}. {local.month}. {local.year}{clock}"
 
@@ -309,7 +301,7 @@ def render() -> None:
             "Marketplace": name(s.marketplace),
             "Poslední prodej": moment(s.last_sale, s.marketplace),
             "Aktualizace": ("stahuje denní agent, naposledy " if s.automatic else "ruční import, naposledy ")
-            + (f"{daily._local(s.last_update):%d. %m. %Y %H:%M}" if s.last_update else "nikdy"),
+            + (f"{daily.local_time(s.last_update):%d. %m. %Y %H:%M}" if s.last_update else "nikdy"),
             "Stav": f"⚠ starší než {daily.STALE_DAYS} dny" if s.stale else "ok",
         }
         for s in data.sources

@@ -20,6 +20,7 @@ from pathlib import Path
 import httpx
 
 from sales_tracker import cli, daily, db
+from sales_tracker.catalog import product_names
 
 SAMPLE_DIR = Path(__file__).resolve().parents[2] / "data" / "sample"
 NOW = datetime(2026, 1, 26, 7, 0, tzinfo=UTC)  # Monday 8:00 in Prague
@@ -60,13 +61,6 @@ def _gumroad_transport() -> httpx.MockTransport:
         return httpx.Response(200, json=pages[1] if "page_key" in request.url.params else pages[0])
 
     return httpx.MockTransport(handler)
-
-
-def _product_names(catalog_path: Path):
-    from sales_tracker.catalog import load_catalog
-
-    catalog = load_catalog(catalog_path)
-    return lambda key: catalog.name_of(key) if key in {p.key for p in catalog.products} else key
 
 
 def _steps(db_path: Path, catalog: Path, now: datetime) -> list[daily.Step]:
@@ -128,7 +122,7 @@ def run(work: Path | None = None, send: daily.Send | None = None) -> int:
         return daily.run_daily(
             _steps(db_path, catalog, NOW), send=send, now=NOW,
             weekly_config=daily.WeeklyConfig(
-                demo_writer, None, _product_names(catalog),
+                demo_writer, None, product_names(catalog),
                 label="Komentář od Claude (skutečný výstup na vymyšlených datech, uložený pro demo)",
             ),
             **common,

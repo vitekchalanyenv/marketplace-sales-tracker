@@ -31,7 +31,7 @@ class Row:
 
     @property
     def day(self) -> date:
-        return daily._local(self.sold_at).date()
+        return daily.local_time(self.sold_at).date()
 
 
 @dataclass
@@ -88,17 +88,17 @@ class Period:
     end: date | None  # inclusive, local; None = until now
 
 
-def _month_start(day: date, back: int = 0) -> date:
+def month_start(day: date, back: int = 0) -> date:
     index = day.year * 12 + day.month - 1 - back
     return date(index // 12, index % 12 + 1, 1)
 
 
 def fixed_periods(today: date) -> list[Period]:
     """The three numbers at the top: this month, last month, this year."""
-    this_month = _month_start(today)
+    this_month = month_start(today)
     return [
         Period("Tento měsíc", this_month, today),
-        Period("Minulý měsíc", _month_start(today, 1), this_month - timedelta(days=1)),
+        Period("Minulý měsíc", month_start(today, 1), this_month - timedelta(days=1)),
         Period("Letos", date(today.year, 1, 1), today),
     ]
 
@@ -108,7 +108,7 @@ def filter_periods(today: date) -> list[Period]:
     this_month, last_month, this_year = fixed_periods(today)
     return [
         this_month, last_month, this_year,
-        Period("Posledních 12 měsíců", _month_start(today, 11), today),
+        Period("Posledních 12 měsíců", month_start(today, 11), today),
         Period("Vše", None, None),
     ]
 
@@ -139,10 +139,10 @@ def by_marketplace(rows: Iterable[Row]) -> list[tuple[str, Total]]:
 
 
 def months_between(first: date, last: date) -> list[str]:
-    months, current = [], _month_start(first)
+    months, current = [], month_start(first)
     while current <= last:
         months.append(f"{current.year}-{current.month:02d}")
-        current = _month_start(current + timedelta(days=32))
+        current = month_start(current + timedelta(days=32))
     return months
 
 
@@ -277,6 +277,6 @@ def month_label(month: str) -> str:
 
 def when(row: Row) -> str:
     """Local date, with the time only where the marketplace gives it (like the e-mail)."""
-    local = daily._local(row.sold_at)
+    local = daily.local_time(row.sold_at)
     clock = "" if row.marketplace in daily.DAY_ONLY else f" {local:%H:%M}"
     return f"{local.day}. {local.month}. {local.year}{clock}"

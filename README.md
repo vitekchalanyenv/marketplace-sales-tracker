@@ -5,10 +5,11 @@
 **One morning e-mail with every sale from four marketplaces.** A real tool I use for the 3D game environments I sell
 on **Gumroad, Fab, CGTrader and Cosmos (Leartes)** — each of them exposes sales in a completely different way.
 
-Every morning at 8:00 it pulls sales from all four, stores them in one local database, matches the same product
-across platforms, converts totals to CZK at the Czech National Bank rate and e-mails a summary. The sources I upload
-by hand (Fab, CGTrader) are watched too: the e-mail says how far their reports reach and warns when one is missing.
-The first e-mail of a month adds a monthly summary (numbers only). On Mondays Claude adds
+Every morning at 8:00 it downloads sales from Gumroad (API) and Cosmos (a browser agent), imports the Fab and
+CGTrader reports I upload by hand and watches them: the e-mail says how far each report reaches and warns when one
+is missing. Everything goes into one local database, the same product is matched across platforms, totals are
+converted to CZK at the Czech National Bank rate and the summary is e-mailed. The first e-mail of a month adds a
+monthly summary (numbers only). On Mondays Claude adds
 a short commentary on the past week — and **a deterministic check rejects it if it contains a single number that is
 not in the data**.
 
