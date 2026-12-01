@@ -3,11 +3,25 @@
 **Relace:** 2026-11-23 (ověřený pondělní e-mail, M6 přehled, doplněná historie Fab/CGTrader, M7 write-up,
 průzkum wishlistů, M5c ruční zdroje a měsíční shrnutí)
 
-> **2026-12-01 – M8 hotové. Další krok: M8b úpravy po review (zadání níže).** Review udělal Claude mimo
+> **2026-12-01 – M8 hotové. Další kroky: M8b úpravy po review, pak M9 REST API (obě zadání níže).** Review udělal Claude mimo
 > Claude Code (Vítkova kontrola repa). Spec není potřeba, jsou to úpravy bez nové funkce; testy musí dál projít
 > (404) a čísla MCP se nesmí změnit. Každý bod zvlášť commit `M8b: …`.
 
-> **Potom M9 REST API:** návrh `docs/spec/M9-rest-api.md` (čeká na schválení Vítkem). Pořadí: nejdřív M8b, pak M9.
+## Zadání M9: REST API (po M8b)
+
+**Spec `docs/spec/M9-rest-api.md` je schválená Vítkem 2026-12-01.** Rozhodnutí:
+
+1. **FastAPI** – ano. Verzi a verzi OpenAPI (3.0/3.1), kterou generuje, ověřit v dokumentaci před prvním řádkem.
+2. **Zápis vyloučení prodeje** – ano: `PUT`/`DELETE /v1/sales/{marketplace}/{external_id}/exclusion`,
+   idempotentní, ETag + `If-Match` (bez něj 428, starý ETag 412). Stejná logika jako příkaz `exclude`, ne
+   druhá kopie.
+3. **Ukázka deprecace** – ano: jeden starý alias s hlavičkami `Deprecation` (RFC 9745), `Sunset` (RFC 8594) a
+   `Link: rel="deprecation"`, ve specifikaci `deprecated: true`, záznam v `docs/api/CHANGELOG.md`.
+
+Postup: spec → testy → kód podle „Pořadí prací“ ve spec, malé commity `M9: …`. Kontext: ukázka návrhu API pro
+pozice typu API / integrační architekt. Časté slabiny API (časy bez posunu, peníze jako float, žádná idempotence
+u zápisu, PUT bez If-Match, žádná pravidla verzování) má M9 vyřešit vědomě a v `docs/api/README.md` vysvětlit
+proč. **Repo je veřejné: žádnou konkrétní firmu ani její API v něm nejmenovat**, psát obecně.
 
 ## Zadání M8b: úpravy po review (2026-12-01)
 

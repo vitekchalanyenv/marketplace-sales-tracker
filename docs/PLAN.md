@@ -11,7 +11,7 @@
 | **M6: Přehled** | jednoduchý dashboard (nejspíš Streamlit) | celkem / podle marketplace / podle produktu / v čase |
 | **M7: Portfolio** | README, diagram, video, sekce „co jsem AI nepustil ven“ | připraveno k odeslání do přihlášky |
 | **M8: MCP server** ✅ | lokální MCP server (stdio, jen čtení) nad prodeji pro Claude Code / Desktop, spec `docs/spec/M8-mcp-server.md` | agent odpoví na 5 otázek stejně jako přehled, bez dat o kupujících, testy prošly |
-| **M9: REST API** (návrh) | lokální REST API v1 (FastAPI, OpenAPI v repu, verzování, problem+json, čas s posunem, peníze v centech, ETag), spec `docs/spec/M9-rest-api.md` | čísla sedí s přehledem, kontraktní testy a Schemathesis prošly, `docs/api/` s konvencemi |
+| **M9: REST API** (schváleno) | lokální REST API v1 (FastAPI, OpenAPI v repu, verzování, problem+json, čas s posunem, peníze v centech, ETag), spec `docs/spec/M9-rest-api.md` | čísla sedí s přehledem, kontraktní testy a Schemathesis prošly, `docs/api/` s konvencemi |
 
 ## Společný model prodeje (upřesněno v M1, 2026-11-20)
 

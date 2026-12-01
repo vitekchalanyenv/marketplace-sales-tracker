@@ -1,6 +1,6 @@
 # Specifikace M9: REST API nad prodeji (OpenAPI, verzování, dokumentace)
 
-**Stav:** návrh, čeká na schválení Vítkem (2026-12-01). Nic není napsané.
+**Stav:** schváleno Vítkem 2026-12-01 (FastAPI ano, zápis vyloučení ano, ukázka deprecace ano). Nic není napsané.
 
 ## Cíl
 
@@ -13,7 +13,7 @@ specifikace, verzování, zpětná kompatibilita, dokumentace). Časté slabiny 
 u zápisu, časy bez zóny, peníze jako float, PUT bez ochrany proti souběžné úpravě, žádná pravidla verzování –
 má M9 vyřešit vědomě a popsat proč.
 
-## Rozhodnutí k potvrzení (Vítek)
+## Rozhodnutí Vítka (2026-12-01)
 
 1. **Framework: FastAPI** (generuje OpenAPI z typů, Pydantic už máme přes MCP SDK). Verzi, výstupní verzi OpenAPI
    (3.0 vs 3.1) a přesné API ověřím v dokumentaci, než napíšu první řádek (zlaté pravidlo 3).
@@ -21,10 +21,10 @@ má M9 vyřešit vědomě a popsat proč.
    a test spadne, když se změní, aniž by se změnil soubor ve stejném commitu. Každá změna API je tak vidět v diffu
    a v `docs/api/CHANGELOG.md`.
 3. **Jen lokálně** (127.0.0.1) a **bearer token z `.env`** (`API_TOKEN`). Žádný OAuth (mimo M9, viz konec).
-4. **Zápis jen jeden a malý** (volitelné, rozhodne Vítek): vyloučení prodeje, které dnes dělá příkaz `exclude`.
-   Slouží jako ukázka správné sémantiky zápisu (PUT/DELETE, ETag + If-Match). Bez něj je M9 jen pro čtení.
-5. **Ukázka deprecace** (volitelné): jeden starý alias s hlavičkami `Deprecation` (RFC 9745) a `Sunset`
-   (RFC 8594). Bez něj jen popsaná pravidla.
+4. **Zápis jen jeden a malý** (schváleno): vyloučení prodeje, které dnes dělá příkaz `exclude`.
+   Slouží jako ukázka správné sémantiky zápisu (PUT/DELETE, ETag + If-Match).
+5. **Ukázka deprecace** (schváleno): jeden starý alias s hlavičkami `Deprecation` (RFC 9745) a `Sunset`
+   (RFC 8594).
 
 ## Konvence (platí pro všechny endpointy, popsané v `docs/api/README.md`)
 
@@ -51,7 +51,7 @@ má M9 vyřešit vědomě a popsat proč.
 | `GET /v1/sources` | stav zdrojů (poslední prodej, poslední aktualizace, zastaralé) |
 | `GET /v1/openapi.json`, `/docs` | specifikace a interaktivní dokumentace (co FastAPI nabízí, ověřím) |
 
-Volitelný zápis (rozhodnutí 4):
+Zápis (rozhodnutí 4):
 
 | Metoda a cesta | Chování |
 |---|---|
@@ -74,7 +74,9 @@ stejném klíči s jiným tělem.
   Prodej v hodině změny času (25. 10. 02:30 místně) dává jednoznačný `sold_at`.
 - **Chyby:** 401 bez tokenu, 404 neznámý prodej, 400/422 špatné filtry, vše problem+json.
 - **ETag:** druhý GET s `If-None-Match` → 304.
-- **Zápis (pokud ano):** PUT dvakrát = jeden stav; bez `If-Match` 428; se starým ETagem 412; po vyloučení
+- **Deprecace:** starý alias vrací stejná data jako nový endpoint a navíc hlavičky `Deprecation`, `Sunset` a
+  `Link` (rel="deprecation") na `docs/api/README.md`; ve specifikaci je operace označená `deprecated: true`.
+- **Zápis:** PUT dvakrát = jeden stav; bez `If-Match` 428; se starým ETagem 412; po vyloučení
   `summary` prodej nepočítá; DELETE vrátí stav.
 - **Soukromí:** žádná odpověď neobsahuje e-mail ani klíče z `raw`.
 - `api --demo` nesáhne na `data/private/`.
@@ -111,6 +113,6 @@ stejném klíči s jiným tělem.
 2. Ostatní GET endpointy nad `overview.py` + testy čísel.
 3. Konvence: čas s posunem, peníze v centech, ETag, stránkování + testy.
 4. Snapshot specifikace + test kontraktu + Schemathesis v CI.
-5. (Volitelné) zápis s If-Match, (volitelné) ukázka deprecace.
+5. Zápis vyloučení s ETag/If-Match, ukázka deprecace (starý alias).
 6. `docs/api/README.md`, CHANGELOG, odstavec v README, `api --demo`.
 7. Ověření na skutečných datech (Vítek).
