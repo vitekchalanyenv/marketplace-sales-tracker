@@ -53,3 +53,17 @@ uv run python scripts/dashboard_screenshot.py
 ```
 
 Secrets go to `.env` only (see [`.env.example`](../.env.example)). Real data stays in git-ignored `data/private/`.
+
+## MCP server (ask Claude about the sales)
+
+A local, read-only MCP server over the same numbers as the dashboard. It runs over stdio only (no port, no network),
+opens the database read-only, takes CZK from the rate cache only and never returns buyer data.
+
+```powershell
+uv run python -m sales_tracker mcp          # started by the client, not by hand
+uv run python -m sales_tracker mcp --demo   # the same over the made-up demo data
+```
+
+- **Claude Code:** the project's [`.mcp.json`](../.mcp.json) declares the server `sales-tracker`. Open a new
+  session in this folder and approve the server when asked; `/mcp` shows whether it is connected.
+- For the demo data, change the args to `["run", "python", "-m", "sales_tracker", "mcp", "--demo"]`.

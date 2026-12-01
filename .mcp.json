@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "sales-tracker": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "python", "-m", "sales_tracker", "mcp"]
+    }
+  }
+}
