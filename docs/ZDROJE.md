@@ -111,6 +111,10 @@ a `app/controllers/api/v2/sales_controller.rb` + `Purchase#as_json` v `app/model
   - **Nezjištěno:** jak dlouho přihlášení vydrží a jestli headless prohlížeč nedostane kontrolu Cloudflare/hCaptcha.
     To ukáže až zkušební běh agenta. Kdyby kontrolu dostal, automatizace nepřipadá v úvahu: kontrolu proti botům
     obcházet nebudeme. Pak zůstává ruční stažení.
+  - **Výsledek spike 2026-12-01: nejde.** V okně Chromu ovládaném Playwrightem (vlastní profil, ani ne headless)
+    ukázal Epic při přihlášení kontrolu Cloudflare „One more step“ a po zaškrtnutí se zacyklila. Cloudflare pozná
+    automatizaci. Podle pravidel ji neobcházíme, **Fab zůstává na ručním CSV** (M3 + připomínka z M5c).
+    Znovu zkusit, až Fab nabídne API nebo plánovaný e-mail s reportem.
 
 ## Cosmos (Leartes) – jen webová tabulka 🟠
 

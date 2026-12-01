@@ -49,6 +49,10 @@
 - 2026-11-23 – M7 write-up `docs/writeup.md` (kontrola čísel v komentáři Claude), odkaz z README. Průzkum wishlistů
   v `ZDROJE.md`: prodejce je nikde nevidí přes API ani export, odloženo (rozhodnutí Vítka).
 
+- 2026-12-01 – M4c Fab automaticky (spec `docs/spec/M4c-fab-agent.md`): portál prodejce má JSON se stejnými daty
+  jako CSV, ale **spike neprošel**: v okně ovládaném agentem se kontrola Cloudflare při přihlášení zacyklila.
+  Neobcházíme, Fab zůstává na ručním CSV s připomínkou v e-mailu.
+
 ## Rozpracováno
 
 - M4b CGTrader přes API: čeká se na schválení přístupu (požádáno 2026-11-21). Starší měsíce se doplní až přes API.

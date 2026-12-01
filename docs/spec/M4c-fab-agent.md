@@ -1,6 +1,8 @@
 # Specifikace M4c: Fab automaticky – agent v prohlížeči
 
-**Stav:** návrh 2026-12-01, čeká na schválení Vítkem.
+**Stav:** schváleno Vítkem 2026-12-01. **Zastaveno po kroku 0:** při přihlášení v okně ovládaném agentem se
+kontrola Cloudflare zacyklila (Cloudflare pozná automatizaci). Podle bodu 2 níže se nic neobchází a Fab zůstává na
+ručním CSV. Kód se nepsal; spike je v `spikes/fab_playwright.py`.
 
 ## Cíl
 
