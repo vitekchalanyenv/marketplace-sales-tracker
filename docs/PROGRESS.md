@@ -56,7 +56,9 @@
 - 2026-12-01 – M8 MCP server (spec `docs/spec/M8-mcp-server.md`): `mcp` (SDK 2.3, stdio, jen čtení), nástroje
   `sales_summary`, `product_breakdown`, `monthly_trend`, `list_sales`, `source_status` a prompt `weekly_review`
   nad `overview.py`; Kč jen z cache kurzů, sloupec `raw` se nečte. Testy prošly (403 celkem). Připojení do
-  Claude Code přes `.mcp.json` ověřil Vítek. **Zbývá:** 5 otázek na skutečných datech proti přehledu.
+  Claude Code přes `.mcp.json` ověřil Vítek. **Ověřeno na skutečných datech:** 5 odpovědí agenta sedí s nezávislým
+  výpočtem z DB na haléř; agent přitom našel chybu „posledního prodeje“ u vyloučeného nákupu (opraveno, 404 testů).
+  Zbývá záznam ukázky do README.
 
 ## Rozpracováno
 
@@ -64,7 +66,6 @@
 
 ## Čeká na Vítka
 
-- M8: položit 5 otázek přes MCP server v nové relaci a porovnat s přehledem.
 
 - Přečíst README (psané jeho hlasem) a write-up a potvrdit, že sedí.
 - Úklid souborů se skutečnými daty mimo repo (viz HANDOFF).

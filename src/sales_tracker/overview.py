@@ -220,7 +220,9 @@ def sources(conn: sqlite3.Connection, state: dict, now: datetime) -> list[Source
     stats = {
         marketplace: (last_sale, last_seen)
         for marketplace, last_sale, last_seen in conn.execute(
-            "SELECT marketplace, MAX(sold_at), MAX(first_seen_at) FROM sales GROUP BY marketplace"
+            # the last sale ignores excluded ones (a test purchase is not a sale); the last update does not
+            "SELECT marketplace, MAX(CASE WHEN excluded = 0 THEN sold_at END), MAX(first_seen_at) "
+            "FROM sales GROUP BY marketplace"
         )
     }
     result = []

@@ -2,8 +2,13 @@
 
 **Stav:** schváleno Vítkem 2026-12-01 (body 1–4 i prompt `weekly_review`). SDK `mcp` ověřeno na PyPI: 2.3.0.
 Napsáno, testy prošly (všech 5 nástrojů i prompt; shoda s `overview.py`, read-only, bez dat o kupujících, limity,
-stdio jako samostatný proces). Připojení přes `.mcp.json` v Claude Code ověřil Vítek 2026-12-01. Zbývá ověření
-na skutečných datech (5 otázek) a záznam ukázky.
+stdio jako samostatný proces). Připojení přes `.mcp.json` v Claude Code ověřil Vítek 2026-12-01. **Ověřeno na skutečných
+datech 2026-12-01:** odpovědi agenta na 5 otázek (minulý měsíc, Fab letos, produkt na nejvíc platformách, nejlepší
+měsíc za 12 měsíců, stav zdrojů) se shodují s nezávislým výpočtem přímo z DB a kurzů na haléř. Agent přitom našel
+chybu ve stavu zdrojů (vyloučený zkušební nákup jako poslední prodej Gumroadu), opraveno, viz `AI_CHYBY.md`.
+Pozorování: agent u Fabu odhadl, že listopad „bude nejspíš vyšší“, protože report končí 23. 11.; data to neříkají
+(portál Fabu za listopad žádný prodej neukázal). Nástroj vrací jen to, do kdy data sahají, příčinu si agent domyslel.
+Zbývá záznam ukázky do README.
 
 ## Cíl
 

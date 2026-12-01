@@ -185,6 +185,18 @@ def test_stav_zdroju(conn):
     assert result["fab"].last_update is not None  # kdy přibyl záznam
 
 
+def test_posledni_prodej_bez_vyloucenych(conn):
+    """Nalezeno při ověření M8: zkušební nákup (exclude) se ukazoval jako poslední prodej Gumroadu,
+    přestože ho žádný součet nepočítá."""
+    db.upsert_sales(conn, [sale("gumroad", "test-nakup", 50, at((11, 20))), sale("gumroad", "a", 500, at((11, 3)))])
+    db.set_excluded(conn, "gumroad", "test-nakup", "zkušební nákup")
+    gumroad = {s.marketplace: s for s in overview.sources(conn, {}, NOW)}["gumroad"]
+    assert gumroad.last_sale == at((11, 3))
+    db.set_excluded(conn, "gumroad", "a", "jiný důvod")
+    gumroad = {s.marketplace: s for s in overview.sources(conn, {}, NOW)}["gumroad"]
+    assert gumroad.last_sale is None
+
+
 def test_kurzy_se_stahuji_s_pauzou(conn):
     pauses, days = [], []
 
