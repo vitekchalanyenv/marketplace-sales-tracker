@@ -1,6 +1,19 @@
 # Specifikace M9: REST API nad prodeji (OpenAPI, verzování, dokumentace)
 
-**Stav:** schváleno Vítkem 2026-12-01 (FastAPI ano, zápis vyloučení ano, ukázka deprecace ano). Nic není napsané.
+**Stav:** schváleno Vítkem 2026-12-01 (FastAPI ano, zápis vyloučení ano, ukázka deprecace ano).
+Napsáno, testy prošly (FastAPI 0.165 → OpenAPI 3.1.0, Schemathesis 4.34; 444 testů celkem). Skutečné spuštění
+`api --demo` přes uvicorn ověřeno (401 bez tokenu, souhrn, `/docs`, hlavičky deprecace). **Zbývá ověření na
+skutečných datech (Vítek, 3 dotazy).**
+
+Odchylky a upřesnění při implementaci:
+- `GET /v1/sales` vrací prodeje, které se počítají do součtů (stejně jako přehled); detail prodeje podle klíče vrátí
+  i vyloučený nebo vrácený.
+- Opakovaný PUT se starým `If-Match` vrátí 200, když je změna už provedená (RFC 9110 13.1.1), jinak by retry
+  nebyl idempotentní. DELETE `If-Match` nevyžaduje (jak spec), ale když přijde, kontroluje ho.
+- Schemathesis našel 4 problémy (viz `docs/api/README.md`), opraveno: neznámý parametr dotazu = 422, datum jen
+  `YYYY-MM-DD`, úplná hlavička `Allow` u 405, pravidla mezi parametry (400) zdokumentovaná a v
+  `schemathesis.toml`.
+- Sdílené čtení dat pro MCP i API je v `readonly.py` (MCP server na něj přepojen, jeho testy beze změny).
 
 ## Cíl
 

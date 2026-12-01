@@ -60,6 +60,17 @@ module, they do not compute anything of their own. Designed as an interface for 
 A `weekly_review` prompt shows the third MCP primitive: it tells the agent which tools to call for last week.
 Setup in [`docs/USAGE.md`](docs/USAGE.md#mcp-server-ask-claude-about-the-sales); `mcp --demo` runs it on made-up data.
 
+## A REST API, designed like a public one
+
+The same numbers over HTTP (FastAPI, local only, bearer token), built the way an API for strangers should be.
+The OpenAPI 3.1 document is committed and a test fails if the code drifts from it. There is `/v1/` in the path
+and a changelog. Times are UTC with an offset, money is `{"amount_minor": 4590, "currency": "USD"}` and never a
+float, and every error is `application/problem+json`. Every GET has an `ETag`. The one write, excluding a
+sale, is an idempotent `PUT` guarded by `If-Match` (412/428). A deprecated alias shows the `Deprecation` and
+`Sunset` headers. [Schemathesis](https://schemathesis.readthedocs.io) generates requests from the
+specification; on its first runs it found four real issues, all fixed and kept as tests. Conventions and the
+reasons for each are in [`docs/api/README.md`](docs/api/README.md).
+
 ## How it works
 
 ```mermaid
@@ -74,6 +85,7 @@ flowchart LR
     DB --> R[morning report<br/>code computes every number]
     DB --> D[dashboard<br/>Streamlit, local only]
     DB --> S[MCP server<br/>read-only, stdio]
+    DB --> A[REST API v1<br/>OpenAPI, local]
     X[ČNB exchange rates] --> R
     R --> W{Monday?}
     W -->|yes| CL[Claude writes commentary] --> V[number check<br/>reject if any number<br/>is not in the data]
@@ -138,5 +150,6 @@ holds only synthetic data. Secrets are in `.env` (see [`.env.example`](.env.exam
 ## More
 
 - [`docs/USAGE.md`](docs/USAGE.md) — every command: syncing each marketplace, the daily agent, the catalog.
+- [`docs/api/`](docs/api/) — the REST API: conventions, OpenAPI document, changelog.
 - [`docs/spec/`](docs/spec/) — a spec for every milestone, [`docs/PROGRESS.md`](docs/PROGRESS.md) — progress
   (internal docs are in Czech).

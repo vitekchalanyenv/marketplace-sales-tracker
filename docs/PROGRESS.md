@@ -65,9 +65,14 @@
   nástrojů opravdu do stderr (test), sdílené parametry období (test schémat). Testy prošly (406), čísla MCP beze
   změny. Bod 6 (rozdělit `cli.py`) odložen.
 
+- 2026-12-01 – M9 REST API (spec `docs/spec/M9-rest-api.md`): `api` (FastAPI, 127.0.0.1:8600, token `API_TOKEN`),
+  `/v1/summary|products|months|sources|sales`, detail prodeje, zápis vyloučení s ETag/`If-Match` (412/428),
+  problem+json, ETag/304, deprecovaný alias `/v1/totals` (Deprecation/Sunset/Link), OpenAPI 3.1 v
+  `docs/api/openapi-v1.json` s testem kontraktu, Schemathesis, `docs/api/README.md` a CHANGELOG. Testy prošly (444),
+  `api --demo` ověřeno přes HTTP. **Zbývá:** ověření na skutečných datech (Vítek).
+
 ## Rozpracováno
 
-- M9 REST API: spec schválena Vítkem 2026-12-01, čeká na implementaci (M8b hotové).
 
 - M4b CGTrader přes API: čeká se na schválení přístupu (požádáno 2026-11-21). Starší měsíce se doplní až přes API.
 

@@ -69,3 +69,14 @@ uv run python -m sales_tracker mcp --demo   # the same over the made-up demo dat
   session in this folder and approve the server when asked; `/mcp` shows whether it is connected.
 - `sales-tracker-demo` is the same server over the made-up demo data ("today" is 26. 1. 2026); use it for
   screenshots and demos, never the real one.
+
+## REST API
+
+```powershell
+uv run python -m sales_tracker api                  # http://127.0.0.1:8600, needs API_TOKEN in .env
+uv run python -m sales_tracker api --demo           # made-up data, token: demo
+uv run python -m sales_tracker api --write-openapi  # after changing the API: refresh docs/api/openapi-v1.json
+```
+
+Open `http://127.0.0.1:8600/docs`, click **Authorize** and enter the token. Conventions are in
+[`api/README.md`](api/README.md).

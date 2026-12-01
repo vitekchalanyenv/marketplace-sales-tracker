@@ -3,7 +3,7 @@
 **Relace:** 2026-11-23 (ověřený pondělní e-mail, M6 přehled, doplněná historie Fab/CGTrader, M7 write-up,
 průzkum wishlistů, M5c ruční zdroje a měsíční shrnutí)
 
-> **2026-12-01 – M8 a M8b hotové (body 1–5; bod 6 `cli.py` odložen). Další krok: M9 REST API (zadání níže).** Review udělal Claude mimo
+> **2026-12-01 – M8, M8b a M9 hotové (napsáno, testy prošly; M9 čeká na ověření Vítkem na skutečných datech: `api`, `/docs`, 3 dotazy proti přehledu). Bod 6 M8b (`cli.py`) odložen.** Review udělal Claude mimo
 > Claude Code (Vítkova kontrola repa). Spec není potřeba, jsou to úpravy bez nové funkce; testy musí dál projít
 > (404) a čísla MCP se nesmí změnit. Každý bod zvlášť commit `M8b: …`.
 
