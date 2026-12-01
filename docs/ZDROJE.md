@@ -96,6 +96,21 @@ a `app/controllers/api/v2/sales_controller.rb` + `Purchase#as_json` v `app/model
   licence + cena (návrh M3).
 - Měna USD a podíl tvůrce 88 % potvrdil Vítek (2026-11-21); v reportu samotném nejsou.
 - **Neověřeno:** jestli Fab zpětně mění už vydané dny (import by to zachytil jako `aktualizovaných`).
+- **Automatické stahování – průzkum 2026-12-01:**
+  - Veřejné API ani plánovaný e-mail s reportem Fab nemá. Prodejci o ně na fóru Epicu žádají a píšou, že kvůli
+    stažení jednoho souboru musí projít kontrolou Cloudflare a 2FA. Odpověď Epicu jsme nenašli.
+  - **Ověřeno ve Vítkově přihlášeném Chrome:** stránka `https://www.fab.com/portal/analytics/reports/sales`
+    (stará adresa `/portal/reports/sales` přesměruje) se otevřela bez kontroly Cloudflare. Po „Submit“ si načte
+    **JSON** `GET /i/portal/sales/reports?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD&group_by=day` (s cookies
+    přihlášení). Odpověď je pole řádků
+    `{createdAt "YYYY-MM-DD", listingId, listingTitle, licenseId, offerId, basePrice, netUnits, netSales, totalTax, totalVat}`,
+    čísla jako JSON number s max. 2 desetinnými místy, refund jako záporné `netSales`. Prázdné období → `[]`.
+    Stejná data jako CSV, navíc stabilní `listingId` a `licenseId` (CSV má jen název a licenci textem).
+  - Stránka píše, že report obsahuje jen prodeje starší než 24 hodin, a rozsah max. 12 měsíců.
+  - Stránka načítá skript hCaptcha. Kdy se ukáže (přihlášení? podezřelý provoz?), nevíme.
+  - **Nezjištěno:** jak dlouho přihlášení vydrží a jestli headless prohlížeč nedostane kontrolu Cloudflare/hCaptcha.
+    To ukáže až zkušební běh agenta. Kdyby kontrolu dostal, automatizace nepřipadá v úvahu: kontrolu proti botům
+    obcházet nebudeme. Pak zůstává ruční stažení.
 
 ## Cosmos (Leartes) – jen webová tabulka 🟠
 
