@@ -4,7 +4,7 @@
     "title": "Marketplace sales tracker API",
     "summary": "Sales of 3D assets from Gumroad, Fab, CGTrader and Cosmos: the dashboard's numbers over HTTP.",
     "description": "Local, read-mostly API. Conventions: version in the path; times in ISO 8601 with an offset (`sold_at` in UTC) plus `local_date` in Europe/Prague; money as `{amount_minor, currency}`, never a float; errors as `application/problem+json` (RFC 9457); an `ETag` on every GET (`If-None-Match` → 304); the only write, excluding a sale, needs `If-Match`. Details and the reasons: [docs/api/README.md](https://github.com/vitekchalanyenv/marketplace-sales-tracker/blob/main/docs/api/README.md).",
-    "version": "1.0.0"
+    "version": "1.0.1"
   },
   "paths": {
     "/v1/summary": {

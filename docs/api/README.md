@@ -40,12 +40,16 @@ curl.exe -H "Authorization: Bearer demo" "http://127.0.0.1:8600/v1/summary?perio
 | **Strict input** | An unknown query parameter is a 422, not ignored. Dates must be exactly `YYYY-MM-DD`. | A typo such as `?marketplce=fab` silently returns everything. `?to=0` read as 1970-01-01. |
 | **Paging** | `limit` (1–100, default 20), `offset` and `sort` (`-sold_at` / `sold_at`). The response has `total`. | Unbounded lists, or paging the client cannot reason about. |
 | **Identity** | A sale is `/{marketplace}/{external_id}`, the same natural key as in the database. The ID is URL-encoded. | Internal row IDs that change after a re-import and cause duplicates. |
-| **Caching** | Every GET has a strong `ETag`. Send it back in `If-None-Match` and you get 304 with no body. | Downloading the same list again and again. |
+| **Caching** | Every GET has a strong `ETag`. Send it back in `If-None-Match` and you get 304 with no body. `If-None-Match` accepts weak tags (`W/"…"`); `If-Match` does not (RFC 9110 strong comparison). | Downloading the same list again and again. |
 | **Auth** | `Authorization: Bearer <API_TOKEN>`. The server refuses to start without a token of at least 16 characters, and it listens on 127.0.0.1 only. | "It is only local", until it is not. |
 | **Privacy** | The column that holds raw marketplace records, including buyer e-mails, is never read. A test greps every response for `@`. | Leaking customer data through a convenience field. |
 
 Some rules cannot be expressed in OpenAPI 3.1. These are answered with 400 and listed here:
 `from`/`to` together with a named `period`, `from` after `to`, and a body that is not JSON.
+
+**Why the ETag of `/v1/summary` changes every day.** The ETag is a hash of the response body, and the body
+includes `today` and the period's dates. When the day changes, so does `this_month`'s last day, so the ETag
+changes even when no sale arrived. That is correct: the representation really is different.
 
 ## The one write: excluding a sale
 

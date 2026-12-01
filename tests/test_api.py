@@ -281,6 +281,20 @@ def test_exclusion_with_if_match(writable):
     assert get(client, "/v1/summary", period="all")["total"]["units"] == before_units
 
 
+def test_if_match_needs_the_strong_etag_and_if_none_match_takes_a_weak_one(writable):
+    """RFC 9110: If-Match uses the strong comparison, so W/"<etag>" must not authorise a write;
+    If-None-Match uses the weak comparison, so W/"<etag>" still gives 304."""
+    client = writable
+    sale = get(client, "/v1/sales", marketplace="cosmos", limit=1)["items"][0]
+    url = f"/v1/sales/cosmos/{sale['external_id']}"
+    etag = client.get(url, headers=AUTH).headers["etag"]
+    weak = client.put(url + "/exclusion", json={"reason": "x"}, headers={**AUTH, "If-Match": f"W/{etag}"})
+    assert_problem(weak, 412)
+    assert client.get(url, headers={**AUTH, "If-None-Match": f"W/{etag}"}).status_code == 304
+    listed = client.put(url + "/exclusion", json={"reason": "x"}, headers={**AUTH, "If-Match": f'"other", {etag}'})
+    assert listed.status_code == 200
+
+
 def test_exclusion_errors(writable):
     assert_problem(writable.put("/v1/sales/fab/nope/exclusion", json={"reason": "x"}, headers={**AUTH, "If-Match": "*"}), 404)
     body = assert_problem(writable.put("/v1/sales/fab/nope/exclusion", json={"reason": "   "}, headers={**AUTH, "If-Match": "*"}), 422)

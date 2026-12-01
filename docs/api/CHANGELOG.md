@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com). The version i
 [`openapi-v1.json`](openapi-v1.json). Compatible changes raise the minor version; breaking changes need `/v2/`
 (see [README](README.md#versioning-and-deprecation)).
 
+## 1.0.1 – 2026-12-01
+
+### Fixed
+- `If-Match` now uses the strong comparison required by RFC 9110: a weak tag (`W/"…"`) gets 412 instead of
+  authorising the write. `If-None-Match` still accepts weak tags.
+
 ## 1.0.0 – 2026-12-01
 
 ### Added

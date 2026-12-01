@@ -25,7 +25,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from sales_tracker import catalog, daily, db, overview, readonly
 
-API_VERSION = "1.0.0"
+API_VERSION = "1.0.1"
 DEFAULT_PORT = 8600  # Streamlit uses 8501
 PROBLEM = "application/problem+json"
 REPO = "https://github.com/vitekchalanyenv/marketplace-sales-tracker/blob/main"
@@ -205,10 +205,17 @@ def etag_of(body: bytes) -> str:
     return '"' + hashlib.sha256(body).hexdigest()[:32] + '"'
 
 
-def _matches(header: str | None, etag: str) -> bool:
+def _matches(header: str | None, etag: str, *, strong: bool) -> bool:
+    """RFC 9110 13.1.1 / 13.1.2: If-Match uses the strong comparison (a weak W/"…" tag never matches);
+    If-None-Match uses the weak one (W/ ignored)."""
     if header is None:
         return False
-    return header.strip() == "*" or etag in [part.strip().removeprefix("W/") for part in header.split(",")]
+    if header.strip() == "*":
+        return True
+    tags = [part.strip() for part in header.split(",")]
+    if strong:
+        return etag in tags
+    return etag in [tag.removeprefix("W/") for tag in tags]
 
 
 def respond(request: Request, model: BaseModel, headers: dict | None = None, status: int = 200) -> Response:
@@ -216,7 +223,7 @@ def respond(request: Request, model: BaseModel, headers: dict | None = None, sta
     body = model.model_dump_json().encode()
     etag = etag_of(body)
     common = {"ETag": etag, "Cache-Control": "private, no-cache", **(headers or {})}
-    if request.method == "GET" and _matches(request.headers.get("if-none-match"), etag):
+    if request.method == "GET" and _matches(request.headers.get("if-none-match"), etag, strong=False):
         return Response(status_code=304, headers=common)
     return Response(body, status_code=status, media_type="application/json", headers=common)
 
@@ -468,7 +475,7 @@ def create_app(config: ApiConfig) -> FastAPI:
             current_etag = etag_of(sale.model(names).model_dump_json().encode())
             # RFC 9110 13.1.1: a change that is already in place may answer 2xx even if the precondition fails,
             # so a retried PUT (whose If-Match is now stale) stays idempotent.
-            if if_match is not None and not done and not _matches(if_match, current_etag):
+            if if_match is not None and not done and not _matches(if_match, current_etag, strong=True):
                 conn.rollback()
                 raise ApiProblem(412, "Precondition Failed", "The sale changed since you read it; GET it again.")
             if not done:
