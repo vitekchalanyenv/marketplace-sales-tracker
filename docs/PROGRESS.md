@@ -58,7 +58,7 @@
   nad `overview.py`; Kč jen z cache kurzů, sloupec `raw` se nečte. Testy prošly (403 celkem). Připojení do
   Claude Code přes `.mcp.json` ověřil Vítek. **Ověřeno na skutečných datech:** 5 odpovědí agenta sedí s nezávislým
   výpočtem z DB na haléř; agent přitom našel chybu „posledního prodeje“ u vyloučeného nákupu (opraveno, 404 testů).
-  Zbývá záznam ukázky do README.
+  Záznam ukázky vynechán (Vítek). **Hotovo.**
 
 ## Rozpracováno
 

@@ -10,7 +10,7 @@
 | **M5: Upozornění + týdenní agent** ✅ | denní běh (plánovač Windows), notifikace o novém prodeji, týdenní shrnutí od Claude | Vítek dostane shrnutí, ve kterém agent nic nevymýšlí (čísla sedí s DB) |
 | **M6: Přehled** | jednoduchý dashboard (nejspíš Streamlit) | celkem / podle marketplace / podle produktu / v čase |
 | **M7: Portfolio** | README, diagram, video, sekce „co jsem AI nepustil ven“ | připraveno k odeslání do přihlášky |
-| **M8: MCP server** (návrh) | lokální MCP server (stdio, jen čtení) nad prodeji pro Claude Code / Desktop, spec `docs/spec/M8-mcp-server.md` | agent odpoví na 5 otázek stejně jako přehled, bez dat o kupujících, testy prošly |
+| **M8: MCP server** ✅ | lokální MCP server (stdio, jen čtení) nad prodeji pro Claude Code / Desktop, spec `docs/spec/M8-mcp-server.md` | agent odpoví na 5 otázek stejně jako přehled, bez dat o kupujících, testy prošly |
 
 ## Společný model prodeje (upřesněno v M1, 2026-11-20)
 

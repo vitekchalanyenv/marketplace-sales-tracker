@@ -8,7 +8,7 @@ měsíc za 12 měsíců, stav zdrojů) se shodují s nezávislým výpočtem př
 chybu ve stavu zdrojů (vyloučený zkušební nákup jako poslední prodej Gumroadu), opraveno, viz `AI_CHYBY.md`.
 Pozorování: agent u Fabu odhadl, že listopad „bude nejspíš vyšší“, protože report končí 23. 11.; data to neříkají
 (portál Fabu za listopad žádný prodej neukázal). Nástroj vrací jen to, do kdy data sahají, příčinu si agent domyslel.
-Zbývá záznam ukázky do README.
+Záznam ukázky do README vynechán (rozhodnutí Vítka 2026-12-01). **M8 hotové.**
 
 ## Cíl
 
