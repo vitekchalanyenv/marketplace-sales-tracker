@@ -7,6 +7,8 @@ průzkum wishlistů, M5c ruční zdroje a měsíční shrnutí)
 > Claude Code (Vítkova kontrola repa). Spec není potřeba, jsou to úpravy bez nové funkce; testy musí dál projít
 > (404) a čísla MCP se nesmí změnit. Každý bod zvlášť commit `M8b: …`.
 
+> **Potom M9 REST API:** návrh `docs/spec/M9-rest-api.md` (čeká na schválení Vítkem). Pořadí: nejdřív M8b, pak M9.
+
 ## Zadání M8b: úpravy po review (2026-12-01)
 
 1. **Ukázka MCP v README** (nejdůležitější, kvůli přihláškám). Na demo datech (`mcp --demo` v

@@ -66,6 +66,9 @@
 
 ## Čeká na Vítka
 
+- Schválit specifikaci M9 (REST API, `docs/spec/M9-rest-api.md`): FastAPI, snapshot OpenAPI, token, volitelný zápis
+  (vyloučení přes PUT + If-Match), volitelná ukázka deprecace.
+
 - M8b: úpravy po review (zadání v `docs/HANDOFF.md`), hlavně ukázka MCP v README.
 
 
