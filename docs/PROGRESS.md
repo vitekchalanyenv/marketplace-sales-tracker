@@ -66,6 +66,8 @@
 
 ## Čeká na Vítka
 
+- M8b: úpravy po review (zadání v `docs/HANDOFF.md`), hlavně ukázka MCP v README.
+
 
 - Přečíst README (psané jeho hlasem) a write-up a potvrdit, že sedí.
 - Úklid souborů se skutečnými daty mimo repo (viz HANDOFF).

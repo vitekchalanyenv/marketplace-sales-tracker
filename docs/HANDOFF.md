@@ -3,9 +3,33 @@
 **Relace:** 2026-11-23 (ověřený pondělní e-mail, M6 přehled, doplněná historie Fab/CGTrader, M7 write-up,
 průzkum wishlistů, M5c ruční zdroje a měsíční shrnutí)
 
-> **2026-12-01 – další krok: M8 MCP server.** Návrh specifikace `docs/spec/M8-mcp-server.md` (jen čtení, stdio,
-> oficiální SDK `mcp` v2, bez dat o kupujících). Vítek ji projde a schválí v nové relaci Claude Code; pak
-> spec → testy → kód podle „Pořadí prací“ ve specifikaci. Motivace: ukázka MCP pro přihlášky.
+> **2026-12-01 – M8 hotové. Další krok: M8b úpravy po review (zadání níže).** Review udělal Claude mimo
+> Claude Code (Vítkova kontrola repa). Spec není potřeba, jsou to úpravy bez nové funkce; testy musí dál projít
+> (404) a čísla MCP se nesmí změnit. Každý bod zvlášť commit `M8b: …`.
+
+## Zadání M8b: úpravy po review (2026-12-01)
+
+1. **Ukázka MCP v README** (nejdůležitější, kvůli přihláškám). Na demo datech (`mcp --demo` v
+   `.mcp.json`, nebo dočasná kopie konfigurace) zaznamenat v Claude Code jeden dotaz → volání nástroje → odpověď
+   (2 screenshoty nebo GIF do 20 s) do `docs/img/` a vložit do sekce „Ask Claude about the sales (MCP)“.
+   Jen vymyšlená data, žádný skutečný výstup. Nahrávání obrazovky dělá Vítek, ty připravíš dotaz a místo v README.
+2. **První odstavec README zpřesnit:** „Every morning at 8:00 it pulls sales from all four“ neplatí – Fab a
+   CGTrader nahrává Vítek ručně. Napsat přesně (dva zdroje stahuje sám, dva ruční hlídá).
+3. **Žádné cizí soukromé funkce v `mcp_server.py`.** Teď volá `dashboard._product_names` (importuje modul
+   dashboardu kvůli funkci, která patří do katalogu), `overview._month_start` a `daily._local`. Přesunout /
+   zveřejnit: `catalog.product_names(path)`, `overview.month_start(day, back)`, `daily.local(dt)`; dashboard a
+   ostatní moduly přepnout na nové názvy. Chování beze změny.
+4. **Měření doby běhu nástrojů:** `timed()` loguje na INFO, ale server běží s `log_level="WARNING"`, takže se
+   nic nezapíše a slib ze spec M8 („logy s dobou běhu“) neplatí. Buď logger `sales_tracker.mcp` nastavit tak,
+   aby INFO do stderr šlo (ověřit, že stdout zůstane čistý – test se samostatným procesem to hlídá), nebo
+   `timed()` odstranit a opravit spec. Doporučení: zapnout, je to podklad pro otázku „jak byste to monitorovali“.
+5. **Společné parametry nástrojů:** `period`, `date_from`, `date_to`, `marketplaces` se opakují ve třech
+   nástrojích. Sdílené `Annotated` aliasy (jeden popis na jednom místě). Ověřit, že schéma v `list_tools` je
+   stejné jako předtím (test).
+6. (Nízká priorita, jen když zbude čas) `cli.py` má ~600 řádků – rozdělit po příkazech, beze změny chování.
+
+Mimo M8b (jen poznámka do spec M8, sekce „Co M8 nedělá“): každé volání načte všechny řádky do paměti; pro
+víc dat by se agregovalo v SQL. Vzdálený přístup = HTTP transport + OAuth + oprávnění po nástrojích.
 
 ## Kde jsme
 
